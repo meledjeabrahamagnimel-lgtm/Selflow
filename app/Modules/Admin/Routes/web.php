@@ -97,6 +97,7 @@ Route::prefix('admin')
             Route::delete('/{vente}/supprimer', [VenteControleur::class, 'supprimer'])->name('supprimer');
             // Supprimer une facture saisie par erreur, administrateur seulement (30/11/2026).
             Route::delete('/{vente}/supprimer-facture', [VenteControleur::class, 'supprimerFacture'])->name('supprimer_facture');
+            Route::post('/{vente}/normaliser-robot', [\App\Modules\Admin\Controleurs\NormalisationRobotControleur::class, 'demander'])->name('normaliser_robot');
             // Bon de Livraison
             Route::get('/{vente}/livraison/creer', [BonLivraisonControleur::class, 'creerDepuisBC'])->name('livraison.creer');
             Route::post('/{vente}/livraison/enregistrer', [BonLivraisonControleur::class, 'enregistrer'])->name('livraison.enregistrer');
