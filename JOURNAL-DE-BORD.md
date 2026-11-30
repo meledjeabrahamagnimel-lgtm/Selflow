@@ -12202,6 +12202,26 @@ option renommée « Prestataires », reprise des factures « apporteur »).
   TVA), après confirmation s'il suit le stock (la ligne ne sortira plus du
   stock). Rien de gelé n'est touché.
 
+### Lot 189 — Libellés « Vente de … », suppression et nettoyage qui emportent tout — **TERMINÉ le 30/11/2026**
+
+- **Libellés** (propriétaire) : « Fact n° X / Vente de article 1, article 2 »,
+  « Fact n° X / Achat de … », « Avoir n° X / Avoir sur vente de … » (ou
+  « sur achat »), « Rglt/Fact n° X / Vente de … / référence » ; au-delà de
+  120 caractères, « Vente selon Fact n° X ». Sur l'opération **et** sur
+  chaque ligne d'écriture (gabarits par défaut `{designation}`).
+- **Supprimer une facture** : le stock est remis en place et les mouvements
+  de la pièce disparaissent ; les écritures sont **supprimées** (celles que
+  Comptaflow a déjà reçues sont contre-passées, sans quoi sa comptabilité
+  resterait fausse) ; la trésorerie est retirée.
+- **Superadmin › Nettoyage des données** : purger des ventes, avoirs ou
+  achats emporte écritures, mouvements (stock remis), trésorerie, avoirs et
+  bons de livraison non certifiés, propositions de stock ; seule une pièce
+  certifiée par la DGI est conservée (le message le dit). Nouvelle cible
+  **Produits** : archiver, désarchiver, purger (stock, mouvements, taxes ;
+  les lignes de factures gardent le nom de l'article).
+- Tests : `SuppressionEtTracabiliteTest` (+1, et contrôle des mouvements et
+  écritures), `LibellesEcritureTest` à la règle.
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |
