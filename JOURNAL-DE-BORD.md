@@ -12274,6 +12274,13 @@ option renommée « Prestataires », reprise des factures « apporteur »).
   libellé. `DuplicationPieceService::avancerLesMois()`.
 - Test : `RecurrencesDeFacturesTest` (+1).
 
+### Lot 193 — Un duplicata est une nouvelle facture — **TERMINÉ le 30/11/2026**
+
+- Plus de « (duplicata de VTE-…) » dans le libellé des brouillons ni dans les
+  messages : le brouillon porte le seul nom du client (ou du fournisseur),
+  comme toute nouvelle facture. La migration `2026_11_30_000013` retire la
+  mention des brouillons déjà créés.
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |

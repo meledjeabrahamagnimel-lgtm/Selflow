@@ -130,7 +130,6 @@ class DuplicationPieceService
             'type_piece' => $vente->type_piece,
             'etape' => 'Facture',
             'taxes_ttc' => $vente->taxesPersonnalisees->map(fn ($t) => ['nom' => $t->nom, 'taux' => (float) $t->taux])->values()->all(),
-            'duplicata_de' => $vente->numero_facture,
         ], fn ($v) => $v !== null && $v !== '' && $v !== []);
         $donnees['panier'] = $panier;
 
@@ -140,7 +139,7 @@ class DuplicationPieceService
             'entreprise_id' => $vente->pointDeVente?->entreprise_id ?? auth()->user()?->entreprise_id,
             'point_de_vente_id' => $pdv,
             'utilisateur_id' => $utilisateurId ?? auth()->id() ?? $vente->utilisateur_id,
-            'libelle' => mb_substr(($vente->client->nom ?? 'Client de passage') . ' (duplicata de ' . $vente->numero_facture . ')', 0, 250),
+            'libelle' => mb_substr($vente->client->nom ?? 'Client de passage', 0, 250),
             'total' => round($total * (1 - (float) $vente->remise_taux / 100), 2),
             'lignes' => count($panier),
             'donnees' => $donnees,
@@ -170,7 +169,6 @@ class DuplicationPieceService
             'mode_paiement' => $achat->mode_paiement,
             'remise_taux' => (float) ($achat->remise_taux ?? 0),
             'type_facture' => in_array($achat->type_facture, ['facture', 'standard', null], true) ? $achat->type_facture : null,
-            'duplicata_de' => $achat->numero_facture,
         ], fn ($v) => $v !== null && $v !== '');
         $donnees['lignes'] = $lignes;
 
@@ -180,7 +178,7 @@ class DuplicationPieceService
             'entreprise_id' => $achat->pointDeVente?->entreprise_id ?? $achat->entreprise_id ?? auth()->user()?->entreprise_id,
             'point_de_vente_id' => $achat->point_de_vente_id,
             'utilisateur_id' => $utilisateurId ?? auth()->id() ?? $achat->utilisateur_id,
-            'libelle' => mb_substr(($achat->fournisseur->nom ?? 'Fournisseur') . ' (duplicata de ' . $achat->numero_facture . ')', 0, 250),
+            'libelle' => mb_substr($achat->fournisseur->nom ?? 'Fournisseur', 0, 250),
             'total' => round($total * (1 - (float) ($achat->remise_taux ?? 0) / 100), 2),
             'lignes' => count($lignes),
             'donnees' => $donnees,
