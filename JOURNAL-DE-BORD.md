@@ -12263,6 +12263,17 @@ option renommée « Prestataires », reprise des factures « apporteur »).
 - Tests : `RecurrencesDeFacturesTest` (+1), `DuplicataEtBrouillonsAchatTest`
   (vues des brouillons).
 
+### Lot 192 — Le mois du libellé avance au duplicata — **TERMINÉ le 30/11/2026**
+
+- Au duplicata (bouton, duplication en lot, récurrences), les mois écrits
+  dans les libellés avancent d'autant de mois que la date de la pièce :
+  « Honoraires d'octobre » sur une facture de novembre, dupliquée en
+  décembre, devient « Honoraires de novembre » ; « décembre 2026 » +1 →
+  « janvier 2027 » ; élisions ajustées (« de » / « d' »). Un article du
+  catalogue dont le nom porte un mois passe en ligne libre au nouveau
+  libellé. `DuplicationPieceService::avancerLesMois()`.
+- Test : `RecurrencesDeFacturesTest` (+1).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |
