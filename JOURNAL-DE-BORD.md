@@ -12222,6 +12222,25 @@ option renommée « Prestataires », reprise des factures « apporteur »).
 - Tests : `SuppressionEtTracabiliteTest` (+1, et contrôle des mouvements et
   écritures), `LibellesEcritureTest` à la règle.
 
+### Lot 190 — FOR MEN : passages en salon (servir d'abord, régler ensuite) — **TERMINÉ le 30/11/2026**
+
+- Module sur mesure **« passages »** (Superadmin › Sur mesure, à activer avec
+  « prestataires » pour la liste des employés, et « connexion » sans
+  « accueil » : `formen.dc-knowing.com` mène alors droit à la connexion).
+- **Passages en cours** (Ventes) : ouvrir un passage pour un client (existant,
+  ou nouveau : nom et téléphone) ; y ajouter à tout moment prestations,
+  produits ou lignes libres, avec quantité, prix, remise et **l'employé qui
+  exécute** ; modifier (libellé compris) ou retirer une ligne ; annuler.
+- **Régler un client** : on choisit le client, ses passages ouverts
+  s'affichent (cochables), le total se calcule ; mode de paiement Caisse,
+  Mobile Money, Banque ou à crédit. La facture est établie par
+  `VenteControleur::enregistrer` : stock, écritures, caisse, normalisation
+  et timbre suivent les règles habituelles ; l'employé est repris sur chaque
+  ligne (« Réalisé par »). Une ligne renommée part en ligne libre (TVA du
+  régime de l'entreprise, comme toute ligne libre).
+- Tables `passages`, `passage_lignes` (migration `2026_11_30_000011`).
+- Tests : `PassagesEnSalonTest` (2).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |

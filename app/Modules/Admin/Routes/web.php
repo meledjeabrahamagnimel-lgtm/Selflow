@@ -560,6 +560,19 @@ Route::prefix('admin')
         // Prestataires externes d'un laboratoire (24/11/2026).
         Route::get('/prestataires-externes', [\App\Modules\Admin\Controleurs\PrestataireExterneControleur::class, 'index'])->name('prestataires_externes.index');
 
+        // Les passages en salon (30/11/2026, FOR MEN, module sur mesure « passages »).
+        Route::prefix('passages')->name('passages.')->group(function () {
+            Route::get('/', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'index'])->name('index');
+            Route::post('/', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'creer'])->name('creer');
+            Route::get('/regler', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'regler'])->name('regler');
+            Route::post('/encaisser', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'encaisser'])->name('encaisser');
+            Route::get('/{passage}', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'voir'])->whereNumber('passage')->name('voir');
+            Route::post('/{passage}/lignes', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'ajouterLigne'])->name('lignes.ajouter');
+            Route::put('/{passage}/lignes/{ligne}', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'modifierLigne'])->name('lignes.modifier');
+            Route::delete('/{passage}/lignes/{ligne}', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'supprimerLigne'])->name('lignes.supprimer');
+            Route::post('/{passage}/annuler', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'annuler'])->name('annuler');
+        });
+
         // Les prestataires d'une entreprise de service (23/11/2026, module sur mesure).
         Route::prefix('prestataires')->name('intervenants.')->group(function () {
             Route::get('/', [\App\Modules\Admin\Controleurs\IntervenantControleur::class, 'index'])->name('index');
