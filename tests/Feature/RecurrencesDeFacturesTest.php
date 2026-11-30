@@ -196,7 +196,7 @@ class RecurrencesDeFacturesTest extends TestCase
         $this->artisan('selflow:corriger-mois-brouillons')->assertSuccessful();
         $this->assertStringContainsString('octobre', $b->fresh()->donnees['panier']['v_1']['nom'], 'Aperçu : rien n\'est écrit.');
 
-        $this->artisan('selflow:corriger-mois-brouillons --appliquer')->assertSuccessful();
+        $this->artisan('selflow:corriger-mois-brouillons', ['--entreprise' => 'Récurrences SARL', '--appliquer' => true])->assertSuccessful();
         $this->assertSame("Honoraire d'assistance du mois de novembre 2026", $b->fresh()->donnees['panier']['v_1']['nom']);
         $this->assertSame('Honoraires de novembre 2026', $deja->fresh()->donnees['panier']['v_1']['nom']);
     }
