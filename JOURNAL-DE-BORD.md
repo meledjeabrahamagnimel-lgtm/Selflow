@@ -12172,6 +12172,27 @@ option renommée « Prestataires », reprise des factures « apporteur »).
   `FacturesDuPortailAuxEcransAchatsTest`, `EcranFacturesRecuesTest` mis à
   la nouvelle présentation.
 
+### Lot 187 — Urgences : conditions annoncées par un message, timbre selon la normalisation — **TERMINÉ le 30/11/2026**
+
+- **Conditions d'utilisation** (propriétaire) : plus de page à part qui
+  bloque l'accès (`ImposerLesConditions` n'est plus branché). Un message
+  « Nos conditions d'utilisation ont été mises à jour » s'affiche dans
+  l'application à chaque utilisateur qui ne l'a pas encore confirmé : résumé
+  des changements, « Lire les conditions », « Plus tard » (masqué jusqu'à la
+  prochaine session), « J'ai pris connaissance » (trace au journal).
+  **Règle désormais** : toute révision des conditions s'annonce ainsi, par un
+  message de mise à jour, jamais par un écran imposé.
+- **Timbre de quittance** : actif d'office **seulement** pour les entreprises
+  dont la normalisation FNE est activée (une clé FNE posée par le superadmin,
+  `Entreprise::normalisationFneActivee()`) ; les autres restent décochées par
+  défaut. Migration `2026_11_30_000010` (défaut faux ; vrai pour les
+  entreprises avec clé, faux pour les autres). Poser une clé active le
+  timbre. Le relevé ne le décoche pas pour une entreprise qui normalise ; pour
+  les autres, le portail fait foi. Le robot ne coche le timbre au portail que
+  pour elles (`timbre: true` dans `identifiants.json`).
+- Tests : `ConditionsEtTimbreTest` réécrit ; `ConfigurationFneTest`,
+  `ConnexionFneEtatTest` à la règle.
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |
