@@ -12358,6 +12358,23 @@ la facture dans le formulaire « Générer la facture » du portail.
 - Tests : `NormalisationParRobotTest` (3) ; remplissage éprouvé sur une copie
   locale du formulaire (Playwright).
 
+### Lot 198 — Brouillons facturés directement, plus de confirmation du navigateur — **TERMINÉ le 30/11/2026**
+
+- **Brouillons de vente** : « Passer en facture » établit la facture tout de
+  suite, telle que préparée (par `VenteControleur::enregistrer` : stock,
+  écritures, caisse, normalisation) ; « Modifier » rouvre l'écran de vente.
+  Cases à cocher : « Passer en facture la sélection » et « Tout passer en
+  facture ». Un brouillon qui ne passe pas (banque sans compte, stock
+  insuffisant…) reste, avec la raison affichée.
+- **Règle du propriétaire, désormais** : **aucune boîte de confirmation du
+  navigateur**. Les 55 `onsubmit/onclick="return confirm(…)"` et les 9
+  `confirm()` des scripts sont retirés ; le bouton valide directement. Les
+  actions sensibles du superadmin gardent leur confirmation **dans la page**
+  (nom de l'entreprise à retaper, case à cocher, mot de passe).
+- Écran de vente : plus d'alerte « Le montant payé est obligatoire » ; un
+  montant laissé vide vaut « tout payé » (ce que le serveur faisait déjà).
+- Test : `DuplicataEtBrouillonsAchatTest` (+1).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |

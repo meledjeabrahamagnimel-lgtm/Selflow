@@ -366,6 +366,8 @@ class Habilitations
         'admin.ventes.brouillons.supprimer'          => 'nouvelle_vente',
         'admin.ventes.dupliquer'                     => 'nouvelle_vente',
         'admin.ventes.brouillons.voir'               => 'nouvelle_vente',
+        'admin.ventes.brouillons.facturer'           => 'nouvelle_vente',
+        'admin.ventes.brouillons.facturer_lot'       => 'nouvelle_vente',
         'admin.achats.brouillons.voir'               => 'nouvel_achat',
         'admin.achats.brouillons'                    => 'nouvel_achat',
         'admin.achats.brouillons.enregistrer'        => 'nouvel_achat',
