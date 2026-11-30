@@ -12193,6 +12193,15 @@ option renommée « Prestataires », reprise des factures « apporteur »).
 - Tests : `ConditionsEtTimbreTest` réécrit ; `ConfigurationFneTest`,
   `ConnexionFneEtatTest` à la règle.
 
+### Lot 188 — Urgence : libellé modifiable dans le panier (duplicata) — **TERMINÉ le 30/11/2026**
+
+- Chaque ligne du panier de vente porte son libellé dans un champ
+  modifiable. Une ligne libre change simplement de libellé. Un article du
+  catalogue garde le nom de sa fiche, qui part à la DGI et dans le stock :
+  modifier son libellé en fait une ligne libre (même prix, quantité, remise,
+  TVA), après confirmation s'il suit le stock (la ligne ne sortira plus du
+  stock). Rien de gelé n'est touché.
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |
