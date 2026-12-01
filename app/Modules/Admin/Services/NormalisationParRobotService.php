@@ -31,10 +31,17 @@ class NormalisationParRobotService
         'virement' => 'Virement', 'terme' => 'À terme',
     ];
 
-    /** Le portail où le robot normalise : « test » tant que la production n'est pas allumée. */
-    public static function portail(): string
+    /**
+     * Le portail où le robot normalise pour cette entreprise : « test » par
+     * défaut (01/12/2026), « production » une fois choisi dans Gestion FNE.
+     */
+    public static function portail(?FneCredential $acces = null): string
     {
-        return config('selflow.portail_fne.normalisation_robot.portail') === 'production' ? 'production' : 'test';
+        $choix = $acces && \App\Support\Structure::aColonne('fne_credentials', 'portail_normalisation_robot')
+            ? $acces->portail_normalisation_robot
+            : config('selflow.portail_fne.normalisation_robot.portail');
+
+        return $choix === 'production' ? 'production' : 'test';
     }
 
     public static function actif(): bool
@@ -43,18 +50,56 @@ class NormalisationParRobotService
             && \App\Support\Structure::aTable('normalisations_robot');
     }
 
-    /** Les accès portail de l'entreprise, si le robot peut normaliser pour elle (pas de clé d'API, accès confiés). */
+    /**
+     * Les accès portail de l'entreprise si SA route de normalisation est le
+     * robot (01/12/2026) : choisie dans Gestion FNE, téléchargement activé,
+     * NCC et mot de passe du portail confiés. La route « api » reste celle
+     * par défaut ; l'une coupe l'autre.
+     */
     public static function accesPour(?Entreprise $entreprise): ?FneCredential
     {
         if (! $entreprise || ! self::actif()) {
             return null;
         }
         $acces = $entreprise->fneCredential;
-        if (! $acces || filled($acces->cleActive()) || blank($acces->acces_mot_de_passe) || blank($acces->ncc_associe) || ! $acces->telechargement_actif) {
+        if (! $acces || ! \App\Support\Structure::aColonne('fne_credentials', 'route_normalisation')
+            || $acces->route_normalisation !== 'robot'
+            || ! $acces->telechargement_actif || blank($acces->acces_mot_de_passe) || blank($acces->ncc_associe)) {
             return null;
         }
 
         return $acces;
+    }
+
+    /** La route de l'entreprise est-elle le robot ? */
+    public static function routeRobot(?Entreprise $entreprise): bool
+    {
+        return self::accesPour($entreprise) !== null;
+    }
+
+    /**
+     * À appeler là où une vente partirait à l'API : si la route de son
+     * entreprise est le robot, la vente part au robot à la place, et l'API
+     * n'est pas appelée. Rend vrai quand le robot a pris la relève.
+     */
+    public static function aLaPlaceDeLApi(Vente $vente): bool
+    {
+        $vente->loadMissing('pointDeVente.entreprise');
+        $entreprise = $vente->pointDeVente?->entreprise;
+        if (! self::routeRobot($entreprise)) {
+            return false;
+        }
+        try {
+            if (! NormalisationRobot::where('vente_id', $vente->id)->where('statut', 'en_attente')->exists()
+                && ! $vente->normalise && blank($vente->numero_fne)) {
+                $demande = self::demander($vente, auth()->id());
+                ScraperPortailFneService::lancerNormalisation($demande->login);
+            }
+        } catch (\DomainException $e) {
+            Log::info('[normalisation robot] ' . $vente->numero_facture . ' : ' . $e->getMessage());
+        }
+
+        return true;
     }
 
     public static function refus(Vente $vente): ?string
@@ -76,7 +121,7 @@ class NormalisationParRobotService
         $entreprise = $vente->pointDeVente->entreprise;
         $acces = self::accesPour($entreprise);
         if (! $acces) {
-            throw new \DomainException('Le robot ne peut pas normaliser pour cette entreprise (accès au portail non confiés, ou clé d\'API présente).');
+            throw new \DomainException('La normalisation de cette entreprise passe par l\'API : la route « robot » se choisit dans Superadmin › Gestion FNE (téléchargement activé).');
         }
         if ($raison = self::refus($vente)) {
             throw new \DomainException($raison);
@@ -84,9 +129,10 @@ class NormalisationParRobotService
 
         $login = strtoupper(trim((string) $acces->ncc_associe));
         $mode = config('selflow.portail_fne.normalisation_robot.mode') === 'sauvegarder' ? 'sauvegarder' : 'generer';
+        // Le portail de l'entreprise, test par défaut.
         $demande = NormalisationRobot::create(array_filter([
             'entreprise_id' => $entreprise->id, 'vente_id' => $vente->id, 'login' => $login, 'mode' => $mode,
-            'portail' => \App\Support\Structure::aColonne('normalisations_robot', 'portail') ? self::portail() : null,
+            'portail' => \App\Support\Structure::aColonne('normalisations_robot', 'portail') ? self::portail($acces) : null,
             'statut' => 'en_attente', 'utilisateur_id' => $utilisateurId,
         ], fn ($v) => $v !== null));
 

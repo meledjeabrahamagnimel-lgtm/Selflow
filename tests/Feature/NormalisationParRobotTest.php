@@ -31,7 +31,8 @@ class NormalisationParRobotTest extends TestCase
         $this->site = PointDeVente::create(['entreprise_id' => $this->e->id, 'nom' => 'Siège', 'ville' => 'Abidjan', 'commune' => 'Cocody']);
         $this->admin = Utilisateur::create(['nom' => 'A', 'prenom' => 'B', 'email' => 'robot@exemple.ci', 'password' => bcrypt('x-secret'),
             'role' => 'admin', 'statut' => 'actif', 'entreprise_id' => $this->e->id, 'point_de_vente_id' => $this->site->id]);
-        FneCredential::create(['entreprise_id' => $this->e->id, 'ncc_associe' => '1864699A', 'telechargement_actif' => true, 'acces_mot_de_passe' => 'secret-portail']);
+        FneCredential::create(['entreprise_id' => $this->e->id, 'ncc_associe' => '1864699A', 'telechargement_actif' => true, 'acces_mot_de_passe' => 'secret-portail',
+            'route_normalisation' => 'robot', 'portail_normalisation_robot' => 'production']);
     }
 
     private function vente(): Vente
@@ -90,16 +91,53 @@ class NormalisationParRobotTest extends TestCase
         @unlink(NormalisationParRobotService::dossier('demandes/1864699A') . '/' . $demande->id . '.json');
     }
 
-    public function test_une_entreprise_avec_cle_d_api_ne_passe_pas_par_le_robot(): void
+    /** 01/12/2026 : deux routes, une seule active ; l'API par défaut. */
+    public function test_la_route_api_par_defaut_coupe_le_robot_et_inversement(): void
     {
-        FneCredential::where('entreprise_id', $this->e->id)->first()->update(['cle_test' => 'cle']);
-        $this->assertNull(NormalisationParRobotService::accesPour($this->e->fresh()));
+        $acces = FneCredential::where('entreprise_id', $this->e->id)->first();
+        $acces->update(['route_normalisation' => 'api']);
+        $this->assertNull(NormalisationParRobotService::accesPour($this->e->fresh()), 'Route API : pas de robot.');
+        $this->actingAs($this->admin)->get(route('admin.ventes.factures'))->assertOk()->assertDontSee('Normaliser par le robot');
+
+        // Route robot : la vente qui partirait à l'API part au robot.
+        $acces->update(['route_normalisation' => 'robot']);
+        $vente = $this->vente();
+        \App\Jobs\NormaliserFactureFne::dispatchSync($vente);
+        $this->assertSame(1, NormalisationRobot::where('vente_id', $vente->id)->where('statut', 'en_attente')->count(), 'Confiée au robot, l\'API n\'est pas appelée.');
+        $this->assertFalse((bool) $vente->fresh()->normalise);
+        foreach (NormalisationRobot::all() as $d) { @unlink(NormalisationParRobotService::dossier('demandes/1864699A') . '/' . $d->id . '.json'); }
+    }
+
+    public function test_le_superadmin_choisit_la_route_et_le_portail_du_robot(): void
+    {
+        $sa = Utilisateur::create(['nom' => 'S', 'prenom' => 'A', 'email' => 'sa-robot@exemple.ci', 'password' => bcrypt('x-secret'), 'role' => 'superadmin', 'statut' => 'actif']);
+        $sa->forceFill(['habilitations' => ['gestion_fne']])->save();
+        $acces = FneCredential::where('entreprise_id', $this->e->id)->first();
+        $acces->update(['route_normalisation' => 'api', 'portail_normalisation_robot' => 'test']);
+
+        $this->actingAs($sa)->get(route('superadmin.fne.index'))->assertOk()->assertSee('Normalisation');
+        $this->actingAs($sa)->post(route('superadmin.fne.route_normalisation', $this->e), ['route_normalisation' => 'robot'])->assertSessionHas('success');
+        $this->assertSame('robot', $acces->fresh()->route_normalisation);
+        $this->assertSame('test', $acces->fresh()->portail_normalisation_robot, 'Le test par défaut.');
+
+        $this->actingAs($sa)->post(route('superadmin.fne.route_normalisation', $this->e), ['route_normalisation' => 'robot', 'portail_normalisation_robot' => 'production'])->assertSessionHas('success');
+        $this->assertSame('production', $acces->fresh()->portail_normalisation_robot);
+
+        $this->actingAs($sa)->post(route('superadmin.fne.route_normalisation', $this->e), ['route_normalisation' => 'api'])->assertSessionHas('success');
+        $this->assertSame('api', $acces->fresh()->route_normalisation);
+
+        // Sans téléchargement, le robot est refusé ; le couper ramène l'API.
+        $acces->update(['route_normalisation' => 'robot']);
+        $this->actingAs($sa)->post(route('superadmin.fne.telechargement', $this->e), ['telechargement_actif' => '0']);
+        $this->assertSame('api', $acces->fresh()->route_normalisation);
+        $this->actingAs($sa)->post(route('superadmin.fne.route_normalisation', $this->e), ['route_normalisation' => 'robot'])->assertSessionHas('error');
     }
 
     /** 01/12/2026 : le test d'abord. Certifiée sur le portail de test, la vente reste à normaliser. */
     public function test_sur_le_portail_de_test_la_vente_reste_a_normaliser(): void
     {
-        config(['selflow.portail_fne.normalisation_robot.portail' => 'test', 'selflow.portail_fne.normalisation_robot.mode' => 'generer']);
+        config(['selflow.portail_fne.normalisation_robot.mode' => 'generer']);
+        FneCredential::where('entreprise_id', $this->e->id)->first()->update(['portail_normalisation_robot' => 'test']);
         $vente = $this->vente();
         $demande = NormalisationParRobotService::demander($vente, $this->admin->id);
         $this->assertSame('test', $demande->portail);

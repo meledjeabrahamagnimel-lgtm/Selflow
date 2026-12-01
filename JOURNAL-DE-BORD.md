@@ -12405,6 +12405,31 @@ la facture dans le formulaire « Générer la facture » du portail.
 - Colonne `normalisations_robot.portail` (migration `2026_12_01_000001`).
 - Test : `NormalisationParRobotTest` (+1).
 
+### Lot 201 — Deux routes de normalisation, choisies par entreprise — **TERMINÉ le 01/12/2026**
+
+Règle du propriétaire : la normalisation reste celle de l'**API** jusqu'à
+preuve du contraire ; une seconde route, le **robot**, se choisit entreprise
+par entreprise ; **l'une coupe l'autre**.
+
+- Superadmin › Gestion FNE : colonne **Normalisation** (API / Robot).
+  « Robot » demande le **téléchargement activé** (NCC et mot de passe du
+  portail) ; le choisir coupe l'API, choisir « API » coupe le robot ; couper
+  le téléchargement ramène l'API. Avec le robot : liste **Portail de test**
+  (défaut) / **Portail de production**.
+- Colonnes `fne_credentials.route_normalisation` (défaut `api`) et
+  `portail_normalisation_robot` (défaut `test`), migration
+  `2026_12_01_000002`.
+- Aiguillage aux quatre points d'envoi à l'API (`NormaliserFactureFne`,
+  `BatchNormalisationJob`, `FneDashboardControleur`, `NormaliserAchatBapaJob`) :
+  route robot → la vente part au robot, l'API n'est pas appelée ;
+  `FneService` n'est pas touché. Les bordereaux d'achat (BAPA) ne partent pas
+  tant que le robot ne les saisit pas (API coupée).
+- Le portail du robot est celui de l'entreprise (test par défaut) ; une pièce
+  certifiée sur le test ne normalise pas la vente.
+- `PORTAIL_FNE_NORMALISATION_ROBOT` n'est plus qu'un interrupteur général
+  (allumé par défaut) ; `PORTAIL_FNE_NORMALISATION_PORTAIL` ne sert plus.
+- Tests : `NormalisationParRobotTest` (5).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |

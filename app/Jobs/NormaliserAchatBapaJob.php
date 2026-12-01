@@ -48,6 +48,11 @@ class NormaliserAchatBapaJob implements ShouldQueue
         try {
             Log::info("NormaliserAchatBapaJob: Début normalisation async - Achat #{$this->achat->id} / Facture: {$this->achat->numero_facture}");
 
+            if (\App\Modules\Admin\Services\NormalisationParRobotService::routeRobot($this->achat->pointDeVente?->entreprise)) {
+                Log::info("NormaliserAchatBapaJob: Achat #{$this->achat->id} non envoyé (route robot, API coupée).");
+
+                return;
+            }
             $fneResult = FneService::normaliserAchatBapa($this->achat);
 
             if ($fneResult['success']) {

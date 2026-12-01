@@ -54,6 +54,8 @@ class SuperadminFneControleur extends Controller
                     'informations_manquantes' => $e->informationsFneManquantes(),
                     'timbre_quittance'        => (bool) $e->timbre_quittance,
                     'telechargement_actif'    => (bool) ($cred?->telechargement_actif ?? false),
+                    'route_normalisation'     => $cred?->route_normalisation ?? 'api',
+                    'portail_normalisation_robot' => $cred?->portail_normalisation_robot ?? 'test',
                 ];
             });
 
@@ -387,6 +389,41 @@ class SuperadminFneControleur extends Controller
             . ($credential->telechargement_actif ? ' Relevé relancé.' : ''));
     }
 
+    /**
+     * La route de normalisation de l'entreprise (01/12/2026, propriétaire) :
+     * l'API (par défaut) ou le robot du portail. L'une coupe l'autre. Le
+     * robot demande le téléchargement activé ; son portail est le test par
+     * défaut, la production une fois choisie.
+     */
+    public function choisirRouteNormalisation(Request $request, Entreprise $entreprise): RedirectResponse
+    {
+        $donnees = $request->validate([
+            'route_normalisation'         => ['required', 'in:api,robot'],
+            'portail_normalisation_robot' => ['nullable', 'in:test,production'],
+        ]);
+        if (! \App\Support\Structure::aColonne('fne_credentials', 'route_normalisation')) {
+            return back()->with('error', 'Jouez d\'abord les migrations (php artisan migrate).');
+        }
+        $credential = FneCredential::firstOrNew(['entreprise_id' => $entreprise->id]);
+
+        if ($donnees['route_normalisation'] === 'robot') {
+            if (! $credential->telechargement_actif || blank($credential->ncc_associe) || blank($credential->acces_mot_de_passe)) {
+                return back()->with('error', '« ' . $entreprise->nom . ' » : activez d\'abord le téléchargement FNE (NCC et mot de passe du portail) ; la normalisation par le robot passe par lui.');
+            }
+            $credential->route_normalisation = 'robot';
+            $credential->portail_normalisation_robot = $donnees['portail_normalisation_robot'] ?? ($credential->portail_normalisation_robot ?: 'test');
+            $credential->save();
+            $portail = $credential->portail_normalisation_robot === 'production' ? 'de PRODUCTION' : 'de TEST';
+
+            return back()->with('success', '« ' . $entreprise->nom . ' » : normalisation par le robot, sur le portail ' . $portail . '. La normalisation par l\'API est coupée.');
+        }
+
+        $credential->route_normalisation = 'api';
+        $credential->save();
+
+        return back()->with('success', '« ' . $entreprise->nom . ' » : normalisation par l\'API. Le robot est coupé.');
+    }
+
     public function basculerTelechargement(Request $request, Entreprise $entreprise): RedirectResponse
     {
         $request->validate(['telechargement_actif' => ['required', 'in:0,1']]);
@@ -417,6 +454,11 @@ class SuperadminFneControleur extends Controller
             }
         } else {
             \App\Modules\Admin\Services\IdentifiantsScraperService::retirer((string) $credential->ncc_associe);
+            // Sans téléchargement, pas de robot : la normalisation revient à l'API (01/12/2026).
+            if (\App\Support\Structure::aColonne('fne_credentials', 'route_normalisation') && $credential->route_normalisation === 'robot') {
+                $credential->route_normalisation = 'api';
+                $credential->save();
+            }
         }
 
         Log::notice('[FNE] Téléchargement ' . ($actif ? 'activé' : 'désactivé') . ' pour entreprise #' . $entreprise->id . ' par superadmin #' . Auth::id());

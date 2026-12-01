@@ -545,13 +545,13 @@ class ScraperPortailFneService
             // production n'est pas allumée, quel que soit celui des relevés.
             // Le dernier `env FNE_URL=…` l'emporte sur celui que `detacher` pose.
             $arguments = [$node, $script, $login];
-            if (\App\Modules\Admin\Services\NormalisationParRobotService::portail() === 'test') {
+            $portail = \App\Modules\Admin\Services\NormalisationParRobotService::portail(AdressePortailFne::pourLogin($login));
+            if ($portail === 'test') {
                 $test = rtrim(preg_replace('#/ws/?$#', '', (string) config('selflow.fne_api_url_sandbox', 'http://54.247.95.108/ws')), '/');
                 $arguments = array_merge(['env', 'FNE_URL=' . $test . '/fr/login'], $arguments);
             }
             self::detacher($arguments, self::sorties(), $login);
-            self::tracer('info', "fne[{$login}] : normalisation par le robot lancée sur le portail "
-                . \App\Modules\Admin\Services\NormalisationParRobotService::portail() . '.', ['script' => $script]);
+            self::tracer('info', "fne[{$login}] : normalisation par le robot lancée sur le portail {$portail}.", ['script' => $script]);
 
             return true;
         } catch (\Throwable $e) {
