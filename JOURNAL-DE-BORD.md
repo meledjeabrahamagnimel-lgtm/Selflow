@@ -12430,6 +12430,31 @@ par entreprise ; **l'une coupe l'autre**.
   (allumé par défaut) ; `PORTAIL_FNE_NORMALISATION_PORTAIL` ne sert plus.
 - Tests : `NormalisationParRobotTest` (5).
 
+### Lot 202 — Robot : avoirs clients, bordereaux, « enregistrer / normaliser », test comme l'API — **TERMINÉ le 01/12/2026**
+
+- **Fiche du robot** (Gestion FNE, route « Robot ») : portail **Test** (défaut)
+  / **Production**, et geste **Enregistrer sur la FNE (sans certifier)**
+  (défaut) / **Normaliser directement**, gardé jusqu'à ce qu'on le change
+  (`fne_credentials.mode_normalisation_robot`, migration `2026_12_01_000003`).
+- **Le portail de test se comporte comme la clé de test de l'API** : une
+  pièce certifiée sur le test revient dans Selflow normalisée (numéro FNE de
+  test). **Passer le robot en production** demande le mot de passe dans la
+  page et **purge les données de test** de l'entreprise (factures, écritures,
+  opérations, mouvements, trésorerie, suivi du robot), la même purge que la
+  clé réelle de l'API (`SuperadminFneControleur::purgerLesDonneesDeTest`).
+- **Avoirs clients** : le robot les établit depuis la facture d'origine
+  certifiée (liste des factures émises du portail, bouton « Avoir »),
+  quantités à rendre et motif ; refusé tant que la facture d'origine n'est
+  pas certifiée. Pas d'avoir fournisseur (règle du 25/09/2026).
+- **Bordereaux d'achat (BAPA)** : confiés au robot en route robot (formulaire
+  du bordereau du portail) au lieu d'être bloqués ; certifiés → l'achat est
+  normalisé. `normalisations_robot.document` (facture/avoir/bapa) et
+  `achat_id` (migration `2026_12_01_000004`).
+- La reconnaissance relève aussi la page du bordereau et la liste des
+  factures émises (adresses à fixer au besoin : `FNE_URL_NOUVEAU_BORDEREAU`,
+  `FNE_URL_FACTURES_EMISES`).
+- Tests : `NormalisationParRobotTest` (8).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |

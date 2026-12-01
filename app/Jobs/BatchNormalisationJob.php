@@ -157,10 +157,9 @@ class BatchNormalisationJob implements ShouldQueue
                         return;
                     }
                 } else {
-                    // Achats (BAPA). Route « robot » : l'API est coupée et le robot
-                    // ne saisit pas encore les bordereaux (01/12/2026).
-                    if (\App\Modules\Admin\Services\NormalisationParRobotService::routeRobot($invoice->pointDeVente?->entreprise)) {
-                        Log::info("BatchNormalisationJob: BAPA {$invoice->numero_facture} non envoyé (route robot, API coupée).");
+                    // Achats (BAPA). Route « robot » : le bordereau part au robot,
+                    // pas à l'API (01/12/2026).
+                    if (\App\Modules\Admin\Services\NormalisationParRobotService::aLaPlaceDeLApiAchat($invoice)) {
                         continue;
                     }
                     $fneResult = FneService::normaliserAchatBapa($invoice);

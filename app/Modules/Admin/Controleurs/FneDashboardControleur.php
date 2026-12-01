@@ -1493,8 +1493,8 @@ class FneDashboardControleur
                         continue;
                     }
 
-                    if (\App\Modules\Admin\Services\NormalisationParRobotService::routeRobot($achat->pointDeVente?->entreprise)) {
-                        $errors[] = "{$achat->numero_facture} : route robot, l'API est coupée et le robot ne saisit pas encore les bordereaux.";
+                    if (\App\Modules\Admin\Services\NormalisationParRobotService::aLaPlaceDeLApiAchat($achat)) {
+                        $errors[] = "{$achat->numero_facture} : confié au robot du portail (route robot de l'entreprise).";
                         continue;
                     }
                     $fneResult = \App\Modules\Admin\Services\FneService::normaliserAchatBapa($achat);

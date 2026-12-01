@@ -32,6 +32,7 @@ class FneCredential extends Model
         // le portail du robot, « test » par défaut.
         'route_normalisation',
         'portail_normalisation_robot',
+        'mode_normalisation_robot',
         // Le portail des relevés, choisi par le superadmin (24/11/2026) :
         // 'test', 'production', ou vide (déduit des clés).
         'portail_releve',

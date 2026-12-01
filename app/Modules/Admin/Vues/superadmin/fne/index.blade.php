@@ -230,10 +230,25 @@
                             <i class="fas fa-robot"></i> Robot
                         </button>
                         @if($__robot)
-                            <select name="portail_normalisation_robot" onchange="this.form.querySelector('[name=route_normalisation][value=robot]').click()" style="font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:6px; {{ $row['portail_normalisation_robot'] === 'production' ? 'color:#b91c1c; font-weight:700;' : 'color:#7c3aed; font-weight:700;' }}">
-                                <option value="test" @selected($row['portail_normalisation_robot'] !== 'production')>Portail de test</option>
-                                <option value="production" @selected($row['portail_normalisation_robot'] === 'production')>Portail de production</option>
-                            </select>
+                            {{-- La fiche du robot (01/12/2026) : le portail (test par défaut ;
+                                 la production purge les données de test, mot de passe dans la
+                                 page) et le geste (enregistrer sur la FNE, ou normaliser). --}}
+                            <div style="flex-basis:100%; display:flex; flex-direction:column; gap:4px; margin-top:4px; padding:6px 8px; border:1px solid #bfdbfe; border-radius:8px; background:#f8fbff; font-size:11.5px;">
+                                <label style="display:flex; gap:6px; align-items:center;">Portail
+                                    <select name="portail_normalisation_robot" onchange="var p=this.closest('form').querySelector('.mdp-prod'); if(p) p.style.display = (this.value === 'production' && this.dataset.actuel !== 'production') ? 'flex' : 'none';" data-actuel="{{ $row['portail_normalisation_robot'] }}"
+                                            style="font-size:11.5px;padding:3px 6px;border:1px solid #93c5fd;border-radius:6px; {{ $row['portail_normalisation_robot'] === 'production' ? 'color:#b91c1c; font-weight:700;' : 'color:#7c3aed; font-weight:700;' }}">
+                                        <option value="test" @selected($row['portail_normalisation_robot'] !== 'production')>Test</option>
+                                        <option value="production" @selected($row['portail_normalisation_robot'] === 'production')>Production</option>
+                                    </select>
+                                </label>
+                                <label style="display:flex; gap:6px; align-items:center;"><input type="radio" name="mode_normalisation_robot" value="sauvegarder" @checked(($row['mode_normalisation_robot'] ?? 'sauvegarder') !== 'generer')> Enregistrer sur la FNE (sans certifier)</label>
+                                <label style="display:flex; gap:6px; align-items:center;"><input type="radio" name="mode_normalisation_robot" value="generer" @checked(($row['mode_normalisation_robot'] ?? 'sauvegarder') === 'generer')> Normaliser directement</label>
+                                <div class="mdp-prod" style="display:none; flex-direction:column; gap:3px; color:#b91c1c;">
+                                    <span>Passer en production supprime les factures, écritures et mouvements de test.</span>
+                                    <input type="password" name="mot_de_passe" placeholder="Votre mot de passe" autocomplete="current-password" style="font-size:11.5px;padding:3px 6px;border:1px solid #fca5a5;border-radius:6px;">
+                                </div>
+                                <button type="submit" name="route_normalisation" value="robot" class="btn btn-primary" style="font-size:11px;padding:4px 8px;">Enregistrer la fiche du robot</button>
+                            </div>
                         @endif
                     </form>
                 </td>
