@@ -12392,6 +12392,19 @@ la facture dans le formulaire « Générer la facture » du portail.
 - « Passer en facture » d'un brouillon « Banque » sans compte : banque BQ.
 - Tests : `DuplicataEtBrouillonsAchatTest` (+2).
 
+### Lot 200 — Robot de normalisation : le portail de test d'abord — **01/12/2026**
+
+- Le robot normalise sur le **portail de test** (`http://54.247.95.108`)
+  tant que `PORTAIL_FNE_NORMALISATION_PORTAIL` n'est pas « production », quel
+  que soit le portail des relevés (production par défaut depuis le 25/11).
+- Une pièce certifiée sur le test **ne normalise pas la vente** : la demande
+  dit « essai réussi sur le portail de test » ; la facture reste à normaliser
+  et le robot peut être relancé (en production une fois basculé).
+- Mode par défaut « generer » (le test certifie pour de faux) ;
+  `PORTAIL_FNE_NORMALISATION_MODE=sauvegarder` reste possible.
+- Colonne `normalisations_robot.portail` (migration `2026_12_01_000001`).
+- Test : `NormalisationParRobotTest` (+1).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |

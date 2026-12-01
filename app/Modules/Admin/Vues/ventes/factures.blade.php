@@ -792,9 +792,16 @@
                                 $__suivi = $__robot ? \App\Modules\Admin\Modeles\NormalisationRobot::where('vente_id', $vente->id)->latest('id')->first() : null;
                             @endphp
                             @if($__robot)
-                                @if($__suivi && $__suivi->statut !== 'echec')
+                                @php $__essai = $__suivi && ($__suivi->portail ?? 'test') !== 'production' && in_array($__suivi->statut, ['generee', 'sauvegardee'], true); @endphp
+                                @if($__essai)
+                                    <span style="font-size:11px; font-weight:700; color:#7c3aed;" title="{{ $__suivi->message }}">
+                                        <i class="fas fa-flask"></i> Essai réussi sur le portail de test
+                                    </span>
+                                @endif
+                                @if($__suivi && $__suivi->statut !== 'echec' && ! $__essai)
                                     <span style="font-size:11px; font-weight:700; color:{{ $__suivi->statut === 'en_attente' ? '#b45309' : '#047857' }};" title="{{ $__suivi->message }}">
                                         <i class="fas fa-robot"></i> {{ \App\Modules\Admin\Modeles\NormalisationRobot::STATUTS[$__suivi->statut] ?? $__suivi->statut }}
+                                        @if(($__suivi->portail ?? 'test') !== 'production') <span style="color:#7c3aed;">(portail de test)</span> @endif
                                     </span>
                                 @else
                                     <form method="POST" action="{{ route('admin.ventes.normaliser_robot', $vente) }}" style="display:inline; margin:0;">

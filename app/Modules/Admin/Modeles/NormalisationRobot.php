@@ -17,7 +17,7 @@ class NormalisationRobot extends Model
         'echec'       => 'Échec',
     ];
 
-    protected $fillable = ['entreprise_id', 'vente_id', 'login', 'mode', 'statut', 'message', 'reference', 'capture', 'ecarts', 'utilisateur_id', 'traitee_le'];
+    protected $fillable = ['entreprise_id', 'vente_id', 'login', 'mode', 'portail', 'statut', 'message', 'reference', 'capture', 'ecarts', 'utilisateur_id', 'traitee_le'];
 
     protected function casts(): array
     {

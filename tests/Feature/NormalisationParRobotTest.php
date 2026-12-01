@@ -25,7 +25,8 @@ class NormalisationParRobotTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['selflow.portail_fne.normalisation_robot.actif' => true, 'selflow.portail_fne.normalisation_robot.mode' => 'sauvegarder']);
+        config(['selflow.portail_fne.normalisation_robot.actif' => true, 'selflow.portail_fne.normalisation_robot.mode' => 'sauvegarder',
+            'selflow.portail_fne.normalisation_robot.portail' => 'production']);
         $this->e = Entreprise::create(['nom' => 'Robot SARL', 'modules_actifs' => ['principal', 'ventes', 'tiers', 'produits']]);
         $this->site = PointDeVente::create(['entreprise_id' => $this->e->id, 'nom' => 'Siège', 'ville' => 'Abidjan', 'commune' => 'Cocody']);
         $this->admin = Utilisateur::create(['nom' => 'A', 'prenom' => 'B', 'email' => 'robot@exemple.ci', 'password' => bcrypt('x-secret'),
@@ -93,5 +94,24 @@ class NormalisationParRobotTest extends TestCase
     {
         FneCredential::where('entreprise_id', $this->e->id)->first()->update(['cle_test' => 'cle']);
         $this->assertNull(NormalisationParRobotService::accesPour($this->e->fresh()));
+    }
+
+    /** 01/12/2026 : le test d'abord. Certifiée sur le portail de test, la vente reste à normaliser. */
+    public function test_sur_le_portail_de_test_la_vente_reste_a_normaliser(): void
+    {
+        config(['selflow.portail_fne.normalisation_robot.portail' => 'test', 'selflow.portail_fne.normalisation_robot.mode' => 'generer']);
+        $vente = $this->vente();
+        $demande = NormalisationParRobotService::demander($vente, $this->admin->id);
+        $this->assertSame('test', $demande->portail);
+        $this->assertSame('generer', $demande->mode);
+        $f = json_decode(file_get_contents(NormalisationParRobotService::dossier('demandes/1864699A') . '/' . $demande->id . '.json'), true);
+        $this->assertSame('test', $f['portail']);
+
+        NormalisationParRobotService::enregistrerResultat($demande, ['statut' => 'generee', 'reference' => '1864699A26000000999']);
+        $this->assertFalse((bool) $vente->fresh()->normalise, 'Une pièce du portail de test ne normalise pas la vente.');
+        $this->assertNull($vente->fresh()->numero_fne);
+        $this->assertStringContainsString('portail de TEST', $demande->fresh()->message);
+        $this->actingAs($this->admin)->get(route('admin.ventes.factures'))->assertOk()->assertSee('Essai réussi sur le portail de test');
+        @unlink(NormalisationParRobotService::dossier('demandes/1864699A') . '/' . $demande->id . '.json');
     }
 }

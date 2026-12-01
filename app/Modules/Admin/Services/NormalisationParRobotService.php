@@ -31,6 +31,12 @@ class NormalisationParRobotService
         'virement' => 'Virement', 'terme' => 'À terme',
     ];
 
+    /** Le portail où le robot normalise : « test » tant que la production n'est pas allumée. */
+    public static function portail(): string
+    {
+        return config('selflow.portail_fne.normalisation_robot.portail') === 'production' ? 'production' : 'test';
+    }
+
     public static function actif(): bool
     {
         return (bool) config('selflow.portail_fne.normalisation_robot.actif')
@@ -58,7 +64,7 @@ class NormalisationParRobotService
             $vente->etape !== 'Facture' => 'Seule une facture se normalise.',
             $vente->estAnnulee() => 'Une facture annulée ne se normalise pas.',
             $vente->type_facture === 'avoir' => 'Le robot ne saisit pas encore les avoirs.',
-            NormalisationRobot::where('vente_id', $vente->id)->whereIn('statut', ['en_attente', 'generee'])->exists() => 'Cette facture est déjà confiée au robot.',
+            NormalisationRobot::where('vente_id', $vente->id)->where('statut', 'en_attente')->exists() => 'Cette facture est déjà confiée au robot.',
             default => null,
         };
     }
@@ -77,11 +83,12 @@ class NormalisationParRobotService
         }
 
         $login = strtoupper(trim((string) $acces->ncc_associe));
-        $mode = config('selflow.portail_fne.normalisation_robot.mode') === 'generer' ? 'generer' : 'sauvegarder';
-        $demande = NormalisationRobot::create([
+        $mode = config('selflow.portail_fne.normalisation_robot.mode') === 'sauvegarder' ? 'sauvegarder' : 'generer';
+        $demande = NormalisationRobot::create(array_filter([
             'entreprise_id' => $entreprise->id, 'vente_id' => $vente->id, 'login' => $login, 'mode' => $mode,
+            'portail' => \App\Support\Structure::aColonne('normalisations_robot', 'portail') ? self::portail() : null,
             'statut' => 'en_attente', 'utilisateur_id' => $utilisateurId,
-        ]);
+        ], fn ($v) => $v !== null));
 
         $dossier = self::dossier('demandes/' . $login);
         file_put_contents($dossier . '/' . $demande->id . '.json', json_encode(self::formulaire($vente, $demande), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
@@ -120,6 +127,7 @@ class NormalisationParRobotService
             'numero_selflow' => $vente->numero_facture,
             'login'          => $demande->login,
             'mode'           => $demande->mode,
+            'portail'        => $demande->portail ?? 'test',
             'type_facture'   => 'Vente',
             'mode_paiement'  => self::modePaiement($vente),
             'type_facturation' => self::typeFacturation($vente),
@@ -208,6 +216,14 @@ class NormalisationParRobotService
             'reference' => $reference, 'capture' => $r['capture'] ?? null, 'ecarts' => $r['ecarts'] ?? null, 'traitee_le' => now(),
         ]);
 
+        // Certifiée sur le portail de TEST : un essai, la vente reste à
+        // normaliser (01/12/2026, propriétaire).
+        if ($statut === 'generee' && ($demande->portail ?? 'test') !== 'production') {
+            $demande->update(['message' => 'Certifiée sur le portail de TEST (' . $reference . ') : essai réussi, la facture reste à normaliser en production.']);
+
+            return;
+        }
+
         if ($statut === 'generee') {
             // La vente certifiée par le portail (exception n° 3) : la référence,
             // et le lien de vérification dès que le relevé apporte le jeton.
@@ -231,7 +247,8 @@ class NormalisationParRobotService
             return 0;
         }
         $n = 0;
-        NormalisationRobot::where('statut', 'generee')->whereNotNull('reference')->get()->each(function (NormalisationRobot $d) use (&$n) {
+        NormalisationRobot::where('statut', 'generee')->whereNotNull('reference')
+            ->when(\App\Support\Structure::aColonne('normalisations_robot', 'portail'), fn ($q) => $q->where('portail', 'production'))->get()->each(function (NormalisationRobot $d) use (&$n) {
             $vente = Vente::withoutGlobalScopes()->find($d->vente_id);
             if (! $vente || filled($vente->qr_code_data)) {
                 return;
