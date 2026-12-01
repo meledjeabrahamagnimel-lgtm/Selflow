@@ -952,6 +952,19 @@ Route::prefix('caissier')
         // Le tableau de bord du caissier est l'écran de caisse/nouvelle vente
         Route::get('/', [VenteControleur::class, 'nouvelle'])->name('tableau_de_bord');
 
+        // Les passages en salon pour le caissier du salon (01/12/2026, FOR MEN).
+        Route::prefix('passages')->name('passages.')->group(function () {
+            Route::get('/', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'index'])->name('index');
+            Route::post('/', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'creer'])->name('creer');
+            Route::get('/regler', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'regler'])->name('regler');
+            Route::post('/encaisser', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'encaisser'])->name('encaisser');
+            Route::get('/{passage}', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'voir'])->whereNumber('passage')->name('voir');
+            Route::post('/{passage}/lignes', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'ajouterLigne'])->name('lignes.ajouter');
+            Route::put('/{passage}/lignes/{ligne}', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'modifierLigne'])->name('lignes.modifier');
+            Route::delete('/{passage}/lignes/{ligne}', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'supprimerLigne'])->name('lignes.supprimer');
+            Route::post('/{passage}/annuler', [\App\Modules\Admin\Controleurs\PassageControleur::class, 'annuler'])->name('annuler');
+        });
+
         Route::prefix('ventes')->name('ventes.')->group(function () {
             Route::get('/nouvelle', [VenteControleur::class, 'nouvelle'])->name('nouvelle');
             // Les brouillons de vente (24/11/2026).

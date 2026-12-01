@@ -12455,6 +12455,22 @@ par entreprise ; **l'une coupe l'autre**.
   `FNE_URL_FACTURES_EMISES`).
 - Tests : `NormalisationParRobotTest` (8).
 
+### Lot 203 — FOR MEN bouclé : le caissier du salon — **TERMINÉ le 01/12/2026**
+
+- Les passages sont aussi dans l'**espace caissier** (routes `caissier.passages.*`,
+  mêmes écrans, mêmes droits que « Nouvelle vente ») : le caissier ouvre le
+  passage, ajoute prestations et employé, et règle le client.
+- Menu : nombre de passages en cours en pastille (admin et caissier).
+- Règlement Mobile Money : choix du compte Mobile Money de l'entreprise
+  (comme à l'écran de vente), l'opérateur saisi à défaut de compte.
+- Récapitulatif FOR MEN (`formen.dc-knowing.com`) : modules sur mesure
+  « Passages en salon », « Prestataires », « Connexion personnalisée »
+  (sans « Page d'accueil » : l'adresse mène à la connexion), « Fiche client
+  enrichie », « Facture en attente », « Facture par e-mail » au choix ;
+  logo, logo blanc, icône et photo dans Superadmin › Sur mesure ; sous-domaine
+  déjà créé sur le serveur, puis « Demander le certificat HTTPS ».
+- Test : `PassagesEnSalonTest` (+1).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |
