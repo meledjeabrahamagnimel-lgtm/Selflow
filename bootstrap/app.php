@@ -74,6 +74,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Forcer le changement de mot de passe à la 1ère connexion (Section 13)
         $middleware->appendToGroup('web', \App\Modules\Authentification\Middleware\ForcerChangementMotDePasse::class);
 
+        // Le bouton « Retour à CGA Connect », pour ceux arrivés par le lien CGA.
+        $middleware->appendToGroup('web', \App\Http\Middleware\BoutonRetourCga::class);
+
         $middleware->redirectTo(function (Request $request) {
             if ($request->is('api/*')) {
                 abort(response()->json([
