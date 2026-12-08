@@ -12633,6 +12633,27 @@ par entreprise ; **l'une coupe l'autre**.
     bloque toujours la certification. La reconnaissance relève aussi les
     lignes de totaux de la page.
 
+### Lot 209 — « Accès non autorisé » dès la connexion d'un caissier — **TERMINÉ le 08/12/2026**
+
+- **Constat** (Poissonnerie EDEN, point de vente farell) : page « Accès non
+  autorisé ». Un caissier est envoyé à la connexion sur
+  `caissier.tableau_de_bord`, qui exige `tableau_de_bord_personnel` ; sans ce
+  droit, la première page était un refus, et « Retour à l'accueil »
+  (`errors/403`) le renvoyait au même tableau de bord.
+- `Habilitations::accueil($utilisateur)` : la première page ouverte au compte
+  (tableau de bord, nouvelle vente, factures, passages, brouillons, stock,
+  encaissements, créances). Servie par la connexion (mot de passe et Google),
+  le changement de mot de passe et la page 403. Le tableau de bord fermé
+  redirige vers cette page au lieu de refuser.
+- Chaque refus est écrit au journal : `[accès refusé] utilisateur #id (email,
+  rôle) entreprise #id : route …, habilitation « … » manquante`.
+- `php artisan selflow:pages-ouvertes <email>` (lecture seule) : rôle, statut,
+  entreprise, point de vente (et s'il appartient à une autre entreprise),
+  habilitations, page d'arrivée, chaque page de l'espace ouverte ou fermée,
+  derniers refus du journal. `selflow:diagnostic-acces` (volets du menu)
+  reste inchangée.
+- Test : `AccueilDuCaissierTest` (+3).
+
 ## Retour du 04/11/2026 (suite) — affichage multi-sites des entrées de stock
 
 | Lot | Branche | Demande | Correctif préparé |
