@@ -60,12 +60,17 @@ class ProduitApiControleur
                 'quantite_disponible' => $isDefault ? $request->input('stock_actuel', 0) : 0,
                 'stock_minimum'       => $isDefault ? $request->input('stock_minimum', 5) : 5,
                 'stock_maximum'       => 100,
+                'reference'           => $isDefault || !$defaultPdvId,
             ]);
         }
 
+        $numeroSite = $defaultPdvId ? $produit->numeroAuSite((int) $defaultPdvId) : null;
+
         return response()->json([
             'statut' => 'succes',
-            'message' => 'Produit ajouté au catalogue avec succès. Référence : ' . $produit->reference,
+            'message' => 'Produit ajouté au catalogue avec succès. Référence : ' . $produit->reference
+                . ($numeroSite ? ' · N° site : #' . $numeroSite : ''),
+            'numero_site' => $numeroSite,
             'produit' => $produit
         ], 201);
     }
