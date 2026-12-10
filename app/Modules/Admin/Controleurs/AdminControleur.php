@@ -109,7 +109,18 @@ class AdminControleur
 
         $nbProduitsEnAlerte = (clone $requeteAlertes)->count();
 
-        $produitsEnAlerte = $requeteAlertes->with(['stocks'])->limit(8)->get();
+        $produitsEnAlerte = $requeteAlertes->with(['stocks'])->limit(8)->get()
+            ->each(function ($produit) use ($pointDeVenteId) {
+                $fiches = $produit->stocks->where('reference', true);
+                if ($pointDeVenteId) {
+                    $fiche = $fiches->firstWhere('point_de_vente_id', $pointDeVenteId);
+                    $produit->setAttribute('stock_actuel', (float) ($fiche->quantite_disponible ?? 0));
+                    $produit->setAttribute('stock_minimum', (float) ($fiche->stock_minimum ?? 5));
+                } else {
+                    $produit->setAttribute('stock_actuel', (float) $fiches->sum('quantite_disponible'));
+                    $produit->setAttribute('stock_minimum', (float) $fiches->sum('stock_minimum'));
+                }
+            });
 
         // ── Dernières ventes personnelles ─────────────────────────────────────
         $qLast = Vente::with(['client', 'pointDeVente'])
@@ -188,7 +199,8 @@ class AdminControleur
         // points de vente n'en totalisait qu'un — et contredisait la Situation
         // Generale, qui part de « Tous les sites ».
         $pdvFiltre      = $request->query('pdv_id', 'tous');
-        $pointDeVenteId = ($pdvFiltre && $pdvFiltre !== 'tous') ? (int) $pdvFiltre : null;
+        $candidatPdv    = ($pdvFiltre && $pdvFiltre !== 'tous') ? (int) $pdvFiltre : null;
+        $pointDeVenteId = ($candidatPdv && $pdvIds->contains($candidatPdv)) ? $candidatPdv : null;
 
         // ── CA global ─────────────────────────────────────────────────
         // `sansDoublonRecu` ecarte les recus deja remplaces par leur facture, et
@@ -275,7 +287,18 @@ class AdminControleur
 
         $nbProduitsEnAlerte = (clone $requeteAlertes)->count();
 
-        $produitsEnAlerte = $requeteAlertes->with(['stocks'])->limit(8)->get();
+        $produitsEnAlerte = $requeteAlertes->with(['stocks'])->limit(8)->get()
+            ->each(function ($produit) use ($pointDeVenteId) {
+                $fiches = $produit->stocks->where('reference', true);
+                if ($pointDeVenteId) {
+                    $fiche = $fiches->firstWhere('point_de_vente_id', $pointDeVenteId);
+                    $produit->setAttribute('stock_actuel', (float) ($fiche->quantite_disponible ?? 0));
+                    $produit->setAttribute('stock_minimum', (float) ($fiche->stock_minimum ?? 5));
+                } else {
+                    $produit->setAttribute('stock_actuel', (float) $fiches->sum('quantite_disponible'));
+                    $produit->setAttribute('stock_minimum', (float) $fiches->sum('stock_minimum'));
+                }
+            });
 
         // ── Solde trésorerie global ───────────────────────────────────────────
         // Il ignorait le filtre, la ou la Situation Generale l'applique : les
@@ -317,6 +340,12 @@ class AdminControleur
                 $site->montant_ventes_jour = (float) ($site->ventes_hors_avoir ?? 0)
                     - (float) ($site->avoirs_du_jour ?? 0);
             });
+
+        // Le tableau « Points de vente » suit le filtre : un site choisi, on ne
+        // voit que lui. La liste complète reste pour le menu déroulant.
+        $pointsDeVenteAffiches = $pointDeVenteId
+            ? $pointsDeVente->where('id', $pointDeVenteId)->values()
+            : $pointsDeVente;
 
         // ── Évolution 7 derniers jours (globale - sans PeriodeScope) ──────────
         $evolution7j = DB::table('ventes')
@@ -406,7 +435,7 @@ class AdminControleur
             'nbVentesJour', 'totalVentesPeriode', 'totalVentesHTPeriode', 'nbVentesPeriode',
             'totalAchatsPeriode', 'margeBrutePeriode', 'tauxMargePeriode',
             'produitsEnAlerte', 'nbProduitsEnAlerte', 'solde', 'totalEncaissements', 'totalDecaissements',
-            'dernieresVentes', 'pointsDeVente', 'pointDeVenteId',
+            'dernieresVentes', 'pointsDeVente', 'pointsDeVenteAffiches', 'pointDeVenteId',
             'jours7', 'topVendeurs', 'caPdvPeriode', 'periodeLabel'
         ));
     }

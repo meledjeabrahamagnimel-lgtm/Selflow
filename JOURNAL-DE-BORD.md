@@ -6,7 +6,10 @@ et ce fichier. Tout ce qui a été décidé, tout ce qui a été écarté et pou
 tout ce qui reste à faire doit donc figurer ici — et y être tenu à jour à chaque
 lot terminé.
 
-Dernière mise à jour : 26 octobre 2026 — lot 134 (URGENT) : plus de
+Dernière mise à jour : 10 décembre 2026 — tableau de bord général : le filtre
+de point de vente mémorisé (localStorage) est désormais appliqué par le serveur
+(la liste affichait un site alors que les chiffres portaient sur tous), le
+tableau « Points de vente » et les alertes de stock suivent le site choisi. Avant : 26 octobre 2026 — lot 134 (URGENT) : plus de
 factures en double (double envoi, numérotation) ; `selflow:doublons-factures`
 pour recenser l'existant. Lot 133 : exports de l'inventaire
 mis en forme, filigrane SELFLOW sur le PDF et l'Excel. Lots 128 à 132 : configuration des
