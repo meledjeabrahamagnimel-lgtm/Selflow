@@ -219,6 +219,7 @@ class PointDeVente extends Model
                 'quantite_disponible' => 0,
                 'stock_minimum'       => 5,
                 'stock_maximum'       => 100,
+                'reference'           => true,
                 'created_at'          => $maintenant,
                 'updated_at'          => $maintenant,
             ])->values()->all()));

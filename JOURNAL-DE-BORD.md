@@ -6,7 +6,12 @@ et ce fichier. Tout ce qui a été décidé, tout ce qui a été écarté et pou
 tout ce qui reste à faire doit donc figurer ici — et y être tenu à jour à chaque
 lot terminé.
 
-Dernière mise à jour : 10 décembre 2026 — tableau de bord général : le filtre
+Dernière mise à jour : 10 décembre 2026 — commande
+`selflow:rereferencer-produits` (constat par entreprise ou sur toutes les
+entreprises, puis `--appliquer`) pour les articles disparus d'un point de vente
+(ex. entreprise 28 GLOIRE DISTRIBUSTION SARL 2 / MBATTO), et initialisation
+des fiches de stock alignée aussi sur la création API de point de vente ;
+avant : tableau de bord général : le filtre
 de point de vente mémorisé (localStorage) est désormais appliqué par le serveur
 (la liste affichait un site alors que les chiffres portaient sur tous), le
 tableau « Points de vente » et les alertes de stock suivent le site choisi. Avant : 26 octobre 2026 — lot 134 (URGENT) : plus de
