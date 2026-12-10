@@ -6,7 +6,10 @@ et ce fichier. Tout ce qui a été décidé, tout ce qui a été écarté et pou
 tout ce qui reste à faire doit donc figurer ici — et y être tenu à jour à chaque
 lot terminé.
 
-Dernière mise à jour : 10 décembre 2026 — commande
+Dernière mise à jour : 10 décembre 2026 — numérotation des produits par point de
+vente (`stocks.numero_produit` démarrant à 1 par site tout en gardant la
+référence continue d'entreprise sur `produits.reference`, migration
+`2026_12_10_000001_numero_produit_par_point_de_vente`) ; commande
 `selflow:rereferencer-produits` (constat par entreprise ou sur toutes les
 entreprises, puis `--appliquer`) pour les articles disparus d'un point de vente
 (ex. entreprise 28 GLOIRE DISTRIBUSTION SARL 2 / MBATTO), et initialisation
