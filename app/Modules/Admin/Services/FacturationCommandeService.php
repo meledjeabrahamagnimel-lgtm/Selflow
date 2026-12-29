@@ -309,10 +309,14 @@ class FacturationCommandeService
                     'montant_ttc'     => $ligne['montant_ttc'],
                 ]);
 
+                $correspondance[$detail->id] = $nouvelle->id;
+
                 foreach ($detail->taxes as $taxe) {
                     $nouvelle->taxes()->create(['nom' => $taxe->nom, 'taux' => $taxe->taux]);
                 }
             }
+            // Les patients de la commande restent ceux de sa facture (29/12/2026).
+            PatientsDesVentesService::copier((int) $bc->id, (int) $facture->id, $correspondance ?? []);
 
             foreach ($bc->taxesPersonnalisees as $taxe) {
                 $facture->taxesPersonnalisees()->create([

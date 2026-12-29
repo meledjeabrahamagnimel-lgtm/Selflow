@@ -56,6 +56,9 @@ class PrestataireExterneControleur extends Controller
                 ->pluck('patients', 'id')
             : collect();
 
-        return view('admin::prestataires-externes.index', compact('lignes', 'patients', 'du', 'au'));
+        $aCompleter = \App\Modules\Admin\Services\PatientsDesVentesService::pret()
+            ? \App\Modules\Admin\Services\PatientsDesVentesService::requeteACompleter((int) $entreprise->id)->count() : 0;
+
+        return view('admin::prestataires-externes.index', compact('aCompleter', 'lignes', 'patients', 'du', 'au'));
     }
 }

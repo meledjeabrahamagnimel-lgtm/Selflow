@@ -485,6 +485,7 @@
                     <div class="form-group" data-pas="2">
                         <label class="form-label" for="prestataireSaisie"><i class="fas fa-hospital"></i> Prestataire externe (payeur)</label>
                         <input type="text" id="prestataireSaisie" list="listePrestataires" class="form-control" autocomplete="off"
+                               value="{{ old('prestataire_nom') ?: (old('prestataire_id') ? $apporteurs->firstWhere('id', (int) old('prestataire_id'))?->nom : '') }}"
                                placeholder="Hôpital, clinique… (choisir ou taper un nouveau nom)">
                         <datalist id="listePrestataires">
                             @foreach($apporteurs as $apporteur)<option value="{{ $apporteur->nom }}" data-id="{{ $apporteur->id }}" label="{{ $apporteur->est_apporteur ? 'Prestataire' : 'Client existant' }}"></option>@endforeach
@@ -492,69 +493,29 @@
                         <input type="hidden" name="prestataire_id" id="prestataireId">
                         <input type="hidden" name="prestataire_nom" id="prestataireNom">
                     </div>
-                    <div class="form-group" data-pas="2">
-                        <label class="form-label" for="saisiePatient"><i class="fas fa-user-injured"></i> Patient(s)</label>
-                        <div id="etiquettesPatients" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;"></div>
-                        <input type="text" id="saisiePatient" list="listePatients" class="form-control" autocomplete="off"
-                               placeholder="Nom du patient, puis Entrée (autant que nécessaire)">
-                        <datalist id="listePatients">
-                            @foreach($clients as $client)<option value="{{ $client->nom }}" data-id="{{ $client->id }}"></option>@endforeach
-                        </datalist>
-                        <div id="champsPatients"></div>
-                        <small style="display:block;margin-top:5px;color:var(--text-3);font-size:11px;line-height:1.5;">
-                            Au moins l'un des deux. Avec un prestataire, c'est lui qui paie et les patients sont rattachés à sa facture.
-                            Sans prestataire, le patient paie ; plusieurs patients = une facture par patient (affectez chaque analyse avec « Pour »).
-                        </small>
-                    </div>
+                    @php
+                        // Après un refus du serveur, les patients saisis reviennent.
+                        $patientsInitiaux = collect((array) old('patients', []))->map(fn ($cle) => [
+                            'cle' => (string) $cle,
+                            'nom' => str_starts_with((string) $cle, 'nom:') ? substr((string) $cle, 4)
+                                : $clients->firstWhere('id', (int) substr((string) $cle, 3))?->nom,
+                        ])->filter(fn ($p) => filled($p['nom']))->values()->all();
+                    @endphp
+                    @include('admin::ventes.partials.patients-et-actes', [
+                        'patientsInitiaux' => $patientsInitiaux,
+                        'exigerActes' => true,
+                        'aidePatients' => "Au moins l'un des deux. Avec un prestataire, c'est lui qui paie et les patients sont rattachés à sa facture. Sans prestataire, le patient paie ; plusieurs patients = une facture par patient.",
+                    ])
                     <script>
-                    // Les patients de la vente : [{cle: 'id:12' | 'nom:Kouassi Aya', nom}]
-                    window.PATIENTS_VENTE = [];
                     (function () {
-                        var saisie = document.getElementById('saisiePatient');
-                        var liste = document.getElementById('listePatients');
-                        var etiquettes = document.getElementById('etiquettesPatients');
-                        var champs = document.getElementById('champsPatients');
-                        function idDe(datalist, nom) {
-                            var o = Array.prototype.find.call(datalist.options, function (x) { return x.value.toLowerCase() === nom.toLowerCase(); });
-                            return o ? o.dataset.id : null;
-                        }
-                        function dessiner() {
-                            etiquettes.innerHTML = ''; champs.innerHTML = '';
-                            window.PATIENTS_VENTE.forEach(function (p, i) {
-                                var t = document.createElement('span');
-                                t.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--bg3);border:1px solid var(--border);font-size:12.5px;font-weight:600;';
-                                t.textContent = p.nom + (p.cle.indexOf('nom:') === 0 ? ' (nouveau)' : '');
-                                var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Retirer');
-                                x.style.cssText = 'border:0;background:none;cursor:pointer;color:var(--text-3);font-size:12px;padding:0;';
-                                x.onclick = function () { window.PATIENTS_VENTE.splice(i, 1); dessiner(); };
-                                t.appendChild(x); etiquettes.appendChild(t);
-                                var h = document.createElement('input'); h.type = 'hidden'; h.name = 'patients[]'; h.value = p.cle; champs.appendChild(h);
-                            });
-                            if (typeof renderPanier === 'function') renderPanier();
-                        }
-                        function ajouter() {
-                            var nom = saisie.value.trim().replace(/\s+/g, ' ');
-                            if (!nom) return;
-                            var id = idDe(liste, nom);
-                            var cle = id ? 'id:' + id : 'nom:' + nom;
-                            if (!window.PATIENTS_VENTE.some(function (p) { return p.cle.toLowerCase() === cle.toLowerCase(); })) window.PATIENTS_VENTE.push({ cle: cle, nom: nom });
-                            saisie.value = ''; dessiner();
-                        }
-                        window.ajouterPatientVente = function (cle, nom) {
-                            if (!window.PATIENTS_VENTE.some(function (p) { return p.cle === cle; })) window.PATIENTS_VENTE.push({ cle: cle, nom: nom });
-                            dessiner();
-                        };
-                        saisie.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); ajouter(); } });
-                        saisie.addEventListener('change', function () { if (idDe(liste, saisie.value.trim())) ajouter(); });
-                        saisie.addEventListener('blur', ajouter);
-
                         var prestataire = document.getElementById('prestataireSaisie');
                         prestataire.addEventListener('input', function () {
                             var nom = prestataire.value.trim();
-                            var id = idDe(document.getElementById('listePrestataires'), nom);
+                            var id = window.idDeLaListe(document.getElementById('listePrestataires'), nom);
                             document.getElementById('prestataireId').value = id || '';
                             document.getElementById('prestataireNom').value = id ? '' : nom;
                         });
+                        if (prestataire.value) prestataire.dispatchEvent(new Event('input'));
                     })();
                     </script>
                     @else
@@ -1077,20 +1038,6 @@ function enregistrerBrouillonVente() {
     f.submit();
 }
 
-// Le patient de chaque ligne (« Pour »), 24/11/2026.
-function selecteurPatient(id, item) {
-    var patients = window.PATIENTS_VENTE || [];
-    if (!patients.length) return '';
-    var options = patients.map(function (p) { return '<option value="' + p.cle.replace(/"/g, '&quot;') + '" ' + ((item.patient || '') === p.cle ? 'selected' : '') + '>' + p.nom.replace(/</g, '&lt;') + '</option>'; }).join('');
-    return '<label>Pour <select class="form-control form-control-sm" onchange="saisirPatientLigne(\'' + id + '\', this.value)" style="width:140px;"><option value="">Choisir</option>' + options + '</select></label>';
-}
-function saisirPatientLigne(id, val) {
-    if (!panier[id]) return;
-    panier[id].patient = val;
-    var champ = document.querySelector('input.article-input[data-patient="' + id + '"]');
-    if (champ) champ.value = val;
-    if (typeof savePanier === 'function') savePanier();
-}
 const INTERVENANTS = @json(\App\Modules\Admin\Modeles\Intervenant::pourLaVente(auth()->user()->entreprise));
 function selecteurIntervenant(id, item) {
     if (!INTERVENANTS.length) return '';
@@ -1742,7 +1689,6 @@ function renderPanier() {
                         ${selecteurCodeTva(id, item)}
                     </label>
                     ${selecteurIntervenant(id, item)}
-                    ${selecteurPatient(id, item)}
                 </div>
                 ${alerteCodeTva(item)}
             </div>
@@ -1758,7 +1704,7 @@ function renderPanier() {
         container.appendChild(div);
 
         const form = document.getElementById('formVente');
-        ['produit_id', 'quantite', 'libelle_virtuel', 'prix_unitaire', 'unite', 'tva', 'remise_taux', 'code_tva', 'ajouter_catalogue', 'intervenant_id', 'patient'].forEach(field => {
+        ['produit_id', 'quantite', 'libelle_virtuel', 'prix_unitaire', 'unite', 'tva', 'remise_taux', 'code_tva', 'ajouter_catalogue', 'intervenant_id'].forEach(field => {
             const input = document.createElement('input');
             input.type = 'hidden';
             input.name = `articles[${idx}][${field}]`;
@@ -1771,10 +1717,6 @@ function renderPanier() {
                 input.value = item.isVirtual ? item.nom : '';
             } else if (field === 'prix_unitaire') {
                 input.value = item.prix;
-            } else if (field === 'patient') {
-                if (!(window.PATIENTS_VENTE || []).length) return;
-                input.value = item.patient || '';
-                input.dataset.patient = id;
             } else if (field === 'intervenant_id') {
                 if (!INTERVENANTS.length) return;
                 input.value = item.intervenant_id || '';
@@ -2316,10 +2258,10 @@ function remplirBoite(boite, id, item) {
     poser('remise', REMISE_EN_MONTANT
         ? (item.remise_montant ?? Math.round(item.prix * item.qte * parseFloat(item.remise_taux || 0) / 100))
         : parseFloat(item.remise_taux || 0));
-    // « Réalisé par » et le patient, comme sur le panier de la caisse.
+    // « Réalisé par », comme sur le panier de la caisse.
     const extra = boite.querySelector('[data-champ="extra"]');
     if (extra && !extra.contains(actif)) {
-        extra.innerHTML = selecteurIntervenant(String(id), item) + selecteurPatient(String(id), item);
+        extra.innerHTML = selecteurIntervenant(String(id), item);
     }
     poser('prix', item.prix);
     const tva = boite.querySelector('[data-champ="tva"]');
@@ -2372,7 +2314,7 @@ function majSelectionPasAPas() {
     if (net) net.textContent = document.getElementById('netAPayer').textContent;
 }
 const renderPanierCaisse = renderPanier;
-renderPanier = function () { renderPanierCaisse(); majSelectionPasAPas(); };
+renderPanier = function () { renderPanierCaisse(); majSelectionPasAPas(); if (window.majQuiAFaitQuoi) window.majQuiAFaitQuoi(); };
 const calculerTotauxCaisse = calculerTotaux;
 calculerTotaux = function () { calculerTotauxCaisse(); majSelectionPasAPas(); };
 document.addEventListener('DOMContentLoaded', majSelectionPasAPas);
@@ -2398,6 +2340,11 @@ function choisirVueVente(vue) {
 function etapeValide(n) {
     if (n === 1 && Object.keys(panier).length === 0) {
         alert('Ajoutez au moins un article au panier avant de continuer.');
+        return false;
+    }
+    // Plusieurs patients : l'étape 2 dit aussi qui a fait quoi (29/12/2026).
+    if (n === 2 && window.montrerPatientsSansActe && window.montrerPatientsSansActe()) {
+        document.getElementById('quiAFaitQuoi').scrollIntoView({ behavior: 'smooth', block: 'center' });
         return false;
     }
     const champs = document.querySelectorAll('#formVente [data-pas~="' + n + '"] input, #formVente [data-pas~="' + n + '"] select, #formVente [data-pas~="' + n + '"] textarea');

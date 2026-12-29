@@ -81,6 +81,10 @@ Route::prefix('admin')
             Route::get('/facture/{vente}/ticket/pdf', [VenteControleur::class, 'pdfTicket'])->name('ticket.pdf');
             // Conversion reçu <-> facture, dans les deux sens
             Route::post('/{vente}/convertir-piece', [VenteControleur::class, 'convertirPiece'])->name('convertir_piece');
+            // Qui a fait quel acte, après coup (29/12/2026, laboratoire).
+            Route::get('/patients-a-completer', [\App\Modules\Admin\Controleurs\PatientsDeVenteControleur::class, 'aCompleter'])->name('patients_a_completer');
+            Route::get('/{vente}/patients', [\App\Modules\Admin\Controleurs\PatientsDeVenteControleur::class, 'formulaire'])->name('patients');
+            Route::post('/{vente}/patients', [\App\Modules\Admin\Controleurs\PatientsDeVenteControleur::class, 'enregistrer'])->name('patients.enregistrer');
             Route::get('/{vente}/modifier', [VenteControleur::class, 'modifierFormulaire'])->name('modifier');
             Route::put('/{vente}/modifier', [VenteControleur::class, 'enregistrerModification'])->name('modifier.enregistrer');
             Route::post('/{vente}/confirmer', [VenteControleur::class, 'confirmerCommande'])->name('confirmer');

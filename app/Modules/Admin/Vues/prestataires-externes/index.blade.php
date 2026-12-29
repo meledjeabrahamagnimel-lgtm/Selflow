@@ -13,6 +13,13 @@
     </form>
 </div>
 
+@if($aCompleter)
+<div class="alert alert-warning" style="margin-bottom:12px;">
+    <i class="fas fa-user-injured"></i> {{ $aCompleter }} facture(s) ne disent pas encore quel patient a fait quel acte.
+    <a href="{{ route('admin.ventes.patients_a_completer') }}" style="font-weight:700;">Les compléter</a>
+</div>
+@endif
+
 <div data-tableau="liste">
 <div class="card" style="padding:0; overflow-x:auto;">
     <table class="table" style="width:100%;">

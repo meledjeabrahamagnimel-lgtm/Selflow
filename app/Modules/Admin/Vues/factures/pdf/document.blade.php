@@ -170,6 +170,14 @@
                 @endforeach
             </div>
         @endforeach
+        @if(!empty($sansActe))
+            <div style="margin-top:4pt;">
+                <div class="discret" style="font-weight:bold;">{{ count($sansActe) > 1 ? 'Autres patients' : 'Autre patient' }}</div>
+                @foreach($sansActe as $nom)
+                    <div style="padding-left:6pt;">{{ $nom }}</div>
+                @endforeach
+            </div>
+        @endif
     </td></tr>
 </table>
 @elseif(!empty($patients))
@@ -179,7 +187,7 @@
         @foreach($patients as $p)
             <div><strong>{{ $p['nom'] }}</strong>
                 <span class="discret">@if($p['tel']) · Tél : {{ $p['tel'] }}@endif
-                @if($p['lignes']) · {{ $p['lignes'] }} analyse(s) · @montant($p['total']) F @endif</span></div>
+                @if($p['lignes']) · {{ $p['lignes'] }} analyse(s) @if($p['total'] !== null)· @montant($p['total']) F @endif @endif</span></div>
         @endforeach
     </td></tr>
 </table>

@@ -116,7 +116,7 @@ class LaboratoirePrestatairesPatientsTest extends TestCase
     public function test_le_formulaire_propose_les_deux_champs(): void
     {
         $this->actingAs($this->admin)->get(route('admin.ventes.nouvelle'))->assertOk()
-            ->assertSee('Prestataire externe (payeur)')->assertSee('Patient(s)');
+            ->assertSee('Prestataire externe (payeur)')->assertSee('Patient(s)')->assertSee('Qui a fait quoi');
     }
 
     public function test_la_facture_range_les_patients_sous_l_acte_qu_ils_ont_fait(): void
