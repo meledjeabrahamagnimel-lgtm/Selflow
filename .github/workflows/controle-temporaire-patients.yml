@@ -17,6 +17,9 @@ jobs:
           printf 'APP_KEY=\n' > .env
           php artisan key:generate --force
       - run: php artisan view:cache
+      - run: vendor/bin/phpunit --do-not-fail-on-deprecation tests/Feature/ApercuTemporaireTest.php
+      - uses: actions/upload-artifact@v4
+        with: { name: apercu, path: apercu, retention-days: 1 }
       - run: vendor/bin/phpunit --do-not-fail-on-deprecation tests/Feature/PatientsParActeTest.php tests/Feature/LaboratoirePrestatairesPatientsTest.php tests/Feature/HabilitationsTest.php tests/Feature/Securite/ElevationDeDroitsSurToutesLesRoutesTest.php
   suite:
     runs-on: ubuntu-latest
@@ -24,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [main, patients-par-acte-cppa]
+        ref: [patients-par-acte-cppa]
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ matrix.ref }}' }

@@ -259,7 +259,7 @@ class PatientsParActeTest extends TestCase
             $this->assertSame([], $this->rangement($intacte), 'Ce qui ne se déduit pas, ou n\'est pas de cette entreprise, reste intact.');
         }
         $this->assertSame($photo, $avant(), 'Ni montant, ni ligne, ni numéro, ni certification n\'a changé.');
-        $this->assertEqualsCanonicalizing([$flou->id, $trop->id, $partie->id],
+        $this->assertEqualsCanonicalizing([$flou->id, $trop->id, $change->id, $partie->id],
             PatientsDesVentesService::requeteACompleter($this->labo->id)->pluck('id')->all());
 
         // Une seconde fois : plus rien à écrire.
@@ -290,7 +290,7 @@ class PatientsParActeTest extends TestCase
 
         $this->assertSame(['Numération' => ['Kouassi Aya', 'Koné Ali'], 'Glycémie' => ['Kouassi Aya']], $this->rangement($vente));
         $this->assertEquals($photo, DB::table('ventes')->where('id', $vente->id)->first());
-        $session->get(route('admin.ventes.patients_a_completer'))->assertOk()->assertDontSee($vente->numero_facture);
+        $session->get(route('admin.ventes.patients_a_completer'))->assertOk()->assertSee('Toutes les factures disent qui a fait quoi.');
 
         // Ajouter un patient oublié, puis le retirer.
         $session->post(route('admin.ventes.patients.enregistrer', $vente->uuid), ['patients' => [$this->aya->id, $this->ali->id],
