@@ -311,6 +311,10 @@
                             <span class="liaison-badge badge-error" title="{{ $ent->comptaflow_refus_motif }}">
                                 <i class="fas fa-xmark" style="font-size:9px;"></i> Refusée
                             </span>
+                        @elseif($ent->liaisonComptaflowARefaire())
+                            <span class="liaison-badge badge-attente" title="La clé enregistrée n'est plus lisible sur ce serveur">
+                                <i class="fas fa-key" style="font-size:9px;"></i> À refaire
+                            </span>
                         @else
                             <span class="liaison-badge badge-inactive">
                                 <i class="fas fa-unlink" style="font-size:9px;"></i> Non liée

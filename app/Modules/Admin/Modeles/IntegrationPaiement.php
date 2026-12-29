@@ -2,10 +2,13 @@
 
 namespace App\Modules\Admin\Modeles;
 
+use App\Modules\Admin\Modeles\Concerns\SecretsRelisibles;
 use Illuminate\Database\Eloquent\Model;
 
 class IntegrationPaiement extends Model
 {
+    use SecretsRelisibles;
+
     protected $table = 'integrations_paiement';
 
     protected $fillable = [
