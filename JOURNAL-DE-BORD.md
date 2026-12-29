@@ -13265,4 +13265,4 @@ Retour du propriétaire : contrôler les achats de L'ARTISAN AUTOMOBILE (n° 96)
 - **À part** : l'annulation de l'écriture d'arrivée datée du jour de l'intégration (22/12) est comptée comme un effet de date, ni manquant ni double.
 - **Encore ouvert** : le rapprochement automatique accepte une commande, un avoir ou une pièce annulée du même jour. Le contrôle compte ces cas ; rien n'est changé.
 - **Aucune donnée corrigée** : la remise « à intégrer » des manquantes attend le résultat du contrôle et l'accord du propriétaire.
-- Tests : `ControleAchatsFneTest` (8), sur SQLite et sur MySQL 8.
+- Tests : `ControleAchatsFneTest` (8), sur SQLite et sur MySQL 8. Suite complète sur GitHub en huit parts (contrôle temporaire, retiré) : 206 échecs sur 2 439, les mêmes que sur `main` (749f8879) ; aucun nouvel échec. `InventairePermanentTest.php` est hors du compte : sa classe porte un autre nom que son fichier, sur `main` aussi.
