@@ -505,6 +505,8 @@ class LiaisonComptaflowService
             $note = $prevenu
                 ? ' La clé est révoquée chez Comptaflow.'
                 : " Comptaflow n'a pas confirmé la révocation : faites-la révoquer sur place.";
+        } elseif ($entreprise->secretIllisible('comptaflow_sync_key')) {
+            $note = " La clé enregistrée est illisible sur ce serveur : Comptaflow n'a pas pu être prévenu, faites-la révoquer sur place.";
         }
 
         // Comme à la pose : la clé n'est pas `$fillable`, elle s'écrit ici.

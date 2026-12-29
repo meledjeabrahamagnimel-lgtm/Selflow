@@ -1694,6 +1694,12 @@
                             <span class="badge badge-warning">Demande en attente de validation</span>
                         @elseif($refusee)
                             <span class="badge badge-danger">Demande refusée</span>
+                        @elseif($entreprise->liaisonComptaflowARefaire())
+                            <span class="badge badge-warning">Liaison à refaire</span>
+                            <div style="font-size:12px;color:var(--text-2);margin-top:6px;line-height:1.6;">
+                                La clé enregistrée n'est plus lisible sur ce serveur. Vos ventes et vos achats
+                                s'enregistrent normalement ; leurs écritures attendent que la liaison soit refaite.
+                            </div>
                         @else
                             <span class="badge badge-danger">Aucune liaison</span>
                         @endif

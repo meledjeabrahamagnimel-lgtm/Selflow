@@ -2,12 +2,15 @@
 
 namespace App\Modules\Admin\Modeles;
 
+use App\Modules\Admin\Modeles\Concerns\SecretsRelisibles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Modules\Authentification\Modeles\Utilisateur;
 
 class FneCredential extends Model
 {
+    use SecretsRelisibles;
+
     protected $table = 'fne_credentials';
 
     protected $fillable = [
@@ -112,6 +115,11 @@ class FneCredential extends Model
      */
     public function cleActive(): ?string
     {
+        // Une clé réelle illisible ne se remplace pas par la clé de test : une
+        // entreprise en production ne certifie jamais avec l'autre clé.
+        if ($this->statut === 'validee' && $this->secretIllisible('cle_reelle')) {
+            return null;
+        }
         if ($this->statut === 'validee' && !empty($this->cle_reelle)) {
             return $this->cle_reelle;
         }

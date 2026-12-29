@@ -3,6 +3,7 @@
 namespace App\Modules\Admin\Modeles;
 
 use App\Modules\Admin\Modeles\Concerns\IdentifiantOpaque;
+use App\Modules\Admin\Modeles\Concerns\SecretsRelisibles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -35,6 +36,7 @@ class Entreprise extends Model
     }
 
     use IdentifiantOpaque;
+    use SecretsRelisibles;
 
     protected $table = 'entreprises';
 
@@ -306,20 +308,17 @@ class Entreprise extends Model
             return false;
         }
 
-        // Une ancienne clé chiffrée avec un autre APP_KEY, ou une valeur
-        // corrompue en base, peut faire lever DecryptException au simple
-        // affichage de la page superadmin. L'état de liaison doit rester
-        // consultable même si la clé doit être réémise.
-        try {
-            return filled($this->comptaflow_sync_key);
-        } catch (\Illuminate\Contracts\Encryption\DecryptException $exception) {
-            \Illuminate\Support\Facades\Log::warning(
-                'Clé de liaison Comptaflow illisible pour l’entreprise #' . $this->getKey(),
-                ['exception' => $exception::class]
-            );
+        // Une clé chiffrée avec une autre APP_KEY se lit `null` (voir
+        // SecretsRelisibles) : la liaison n'est plus active, elle est à refaire.
+        return filled($this->comptaflow_sync_key);
+    }
 
-            return false;
-        }
+    /** La liaison était ouverte, mais ce serveur ne sait plus lire sa clé. */
+    public function liaisonComptaflowARefaire(): bool
+    {
+        return $this->comptaflow_sync_status === 'active'
+            && $this->comptaflow_revoquee_le === null
+            && $this->secretIllisible('comptaflow_sync_key');
     }
 
     public function demandeComptaflowEnAttente(): bool
@@ -702,14 +701,9 @@ class Entreprise extends Model
      */
     public function etatConnexionFne(): array
     {
-        try {
-            return $this->calculerEtatConnexionFne();
-        } catch (\Illuminate\Contracts\Encryption\DecryptException $exception) {
-            \Illuminate\Support\Facades\Log::warning(
-                'Accès FNE illisible pour l’entreprise #' . $this->getKey(),
-                ['exception' => $exception::class]
-            );
-
+        // Une clé encore lisible suffit : la connexion marche, on dit son état.
+        if ($this->fneCredential && blank($this->fneCredential->cleActive())
+            && $this->fneCredential->secretIllisible('cle_reelle', 'cle_test')) {
             return [
                 'code' => 'acces_a_verifier',
                 'libelle' => 'Accès FNE à vérifier',
@@ -718,6 +712,8 @@ class Entreprise extends Model
                 'a_saisir' => true,
             ];
         }
+
+        return $this->calculerEtatConnexionFne();
     }
 
     private function calculerEtatConnexionFne(): array
