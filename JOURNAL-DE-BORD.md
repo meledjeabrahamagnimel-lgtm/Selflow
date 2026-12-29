@@ -13255,3 +13255,14 @@ Retour du propriétaire (CPPA) : les patients rangés sous leur acte (lot 215) n
 - **Reprise** : `php artisan selflow:patients-des-factures CPPA patholog` (constat et aperçu, rien n'est écrit ; des nombres et des numéros, jamais un nom), puis `--appliquer`. Une seule entreprise à la fois. Se déduisent : un seul patient ; un seul acte en quantité au moins égale au nombre de patients. Le reste se choisit à l'écran.
 - FNE gelée : `FneService` et consorts non touchés.
 - Tests : `PatientsParActeTest` (12). Suite complète sur GitHub (contrôle temporaire, retiré) : 206 échecs sur `main` (c5bcf94d, 2 419 tests), les mêmes sur la branche ; aucun nouvel échec une fois corrigés les deux essais nouveaux et `VentePasAPasTest`, relancés à part. Pages rendues essayées par script (les quatre modèles, « Modifier », « Nouvelle vente » en caisse et en pas à pas) et PDF relu ; pas encore vu sur un serveur ni sur les données de CPPA.
+
+## 29/12/2026 — Contrôle des achats relevés au portail FNE (branche `controle-des-achats-fne`)
+
+Retour du propriétaire : contrôler les achats de L'ARTISAN AUTOMOBILE (n° 96), intégrés en masse le 16/12.
+
+- **Cause, lue dans le code.** Avant `b3ad0579` (16/12, 05:55), chaque achat créé relançait le rapprochement de toute l'entreprise, qui prenait le premier achat du même fournisseur et du même jour. Les autres factures de ce jour s'y accrochaient : elles quittaient « Factures FNE à intégrer », leur écriture d'arrivée était annulée, et aucun achat ne les portait. Corrigé depuis ; les données d'avant ne le sont pas.
+- **`php artisan portail-fne:controler-achats ARTISAN [--tout]`** (`ControleAchatsFneService`), lecture seule, sans migration. Chaque numéro FNE est rangé dans une case et une seule : entré, à intégrer, écarté, bordereau ou proforma, manquant (et pourquoi). Puis les doubles, certains ou possibles, et l'état des écritures. Une manquante déjà ressaisie à la main est signalée. Tous les dossiers dont le nom correspond sont contrôlés. Des nombres et des numéros, jamais un nom de fournisseur.
+- **À part** : l'annulation de l'écriture d'arrivée datée du jour de l'intégration (22/12) est comptée comme un effet de date, ni manquant ni double.
+- **Encore ouvert** : le rapprochement automatique accepte une commande, un avoir ou une pièce annulée du même jour. Le contrôle compte ces cas ; rien n'est changé.
+- **Aucune donnée corrigée** : la remise « à intégrer » des manquantes attend le résultat du contrôle et l'accord du propriétaire.
+- Tests : `ControleAchatsFneTest` (8), sur SQLite et sur MySQL 8. Suite complète sur GitHub en huit parts (contrôle temporaire, retiré) : 206 échecs sur 2 439, les mêmes que sur `main` (749f8879) ; aucun nouvel échec. `InventairePermanentTest.php` est hors du compte : sa classe porte un autre nom que son fichier, sur `main` aussi.
