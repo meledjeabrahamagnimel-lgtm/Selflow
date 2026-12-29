@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use App\Modules\Admin\Regles\Appartenance;
 use App\Modules\Admin\Regles\Quantite;
+use App\Modules\Admin\Services\PatientsDesVentesService;
 use App\Modules\Admin\Services\StockService;
 use App\Modules\Admin\Services\ScraperPortailFneService;
 use App\Modules\Admin\Modeles\FneRejet;
@@ -97,6 +98,13 @@ class VenteControleur
             }
             $request->merge(['apporteur_id' => $prestataireId ?: null, 'client_id' => $patients !== [] ? reset($patients) : null]);
             $request->attributes->set('patients_vente', $patients);
+            // Plusieurs patients : la facture doit dire qui a fait quoi
+            // (29/12/2026). Un brouillon facturé d'un clic n'est pas refusé
+            // pour cela : la facture reste à compléter, et l'écran le dit.
+            if ($request->input('etape', 'Facture') === 'Facture' && ! $request->attributes->get('patients_a_completer')
+                && ($manque = self::ceQuiManqueAuxPatients((array) $request->input('articles', []), $patients))) {
+                return back()->withInput()->with('error', $manque);
+            }
         }
 
         $request->validate(array_merge([
@@ -464,7 +472,8 @@ class VenteControleur
                     'remise_taux' => $remiseLigne,
                     'montant_tva' => $tva,
                     'montant_ttc' => $ht + $tva,
-                ] + self::intervenantDeLaLigne($article) + self::patientDeLaLigne($article, $request));
+                ] + self::intervenantDeLaLigne($article));
+                self::affecterLesPatients($detail, $article, $request);
 
                 // Taxes de la ligne : celles de la fiche produit, ou celles
                 // saisies directement sur une ligne libre.
@@ -1072,7 +1081,9 @@ class VenteControleur
         $categories = $produits->pluck('categorie')->unique()->sort()->values();
         $banques = CodeJournal::banques()->where('entreprise_id', $entreprise->id)->orderBy('intitule')->get();
 
-        return view('admin::ventes.modifier', compact('vente', 'clients', 'apporteurs', 'gestionApporteurs', 'produits', 'categories', 'banques'));
+        $patientsDeLaVente = $gestionApporteurs ? self::patientsPourLeFormulaire($vente) : ['patients' => [], 'lignes' => []];
+
+        return view('admin::ventes.modifier', compact('patientsDeLaVente', 'vente', 'clients', 'apporteurs', 'gestionApporteurs', 'produits', 'categories', 'banques'));
     }
 
     /**
@@ -1140,7 +1151,24 @@ class VenteControleur
             ]);
         }
 
-        DB::transaction(function () use ($vente, $request, $gestionApporteurs) {
+        // Les patients saisis au formulaire (29/12/2026). Avant, la modification
+        // recréait les lignes sans leur patient : le classement par acte
+        // disparaissait de la facture sans un mot.
+        $patientsSaisis = $gestionApporteurs && $request->has('patients_saisis');
+        if ($patientsSaisis) {
+            [, $patients] = $this->resoudrePrestataireEtPatients($request, Auth::user()->entreprise, (int) $vente->point_de_vente_id);
+            if (! $request->filled('apporteur_id') && count($patients) > 1) {
+                return back()->withInput()->with('error', 'Sans prestataire externe, une facture ne porte qu\'un patient : choisissez le prestataire qui paie, ou gardez un seul patient.');
+            }
+            if ($vente->etape === 'Facture' && ($manque = self::ceQuiManqueAuxPatients((array) $request->input('articles', []), $patients))) {
+                return back()->withInput()->with('error', $manque);
+            }
+            $request->merge(['client_id' => $patients !== [] ? reset($patients) : null]);
+            $request->attributes->set('patients_vente', $patients);
+        }
+        $anciennesLignes = $patientsSaisis ? collect() : PatientsDesVentesService::lignes((int) $vente->id);
+
+        DB::transaction(function () use ($vente, $request, $gestionApporteurs, $patientsSaisis, $anciennesLignes) {
             $pointDeVenteId = $vente->point_de_vente_id;
 
             $etaitFacturee = $vente->etape === 'Facture';
@@ -1163,6 +1191,7 @@ class VenteControleur
             }
 
             // 2. Supprimer les anciens détails et écritures de trésorerie
+            PatientsDesVentesService::oublierLesLignes((int) $vente->id);
             VenteDetail::where('vente_id', $vente->id)->delete();
             TresorerieJournal::deLEntreprise(TresorerieJournal::entrepriseDeLaPiece($vente))->where('reference_document', $vente->numero_facture)->delete();
 
@@ -1294,7 +1323,18 @@ class VenteControleur
                     'remise_taux' => $remiseLigne,
                     'montant_tva' => $tva,
                     'montant_ttc' => $ht + $tva,
-                ] + self::intervenantDeLaLigne($article) + self::patientDeLaLigne($article, $request));
+                ] + self::intervenantDeLaLigne($article));
+                if ($patientsSaisis) {
+                    self::affecterLesPatients($detail, $article, $request);
+                } else {
+                    // Un écran qui ne parle pas des patients ne les efface pas :
+                    // la ligne reprend ceux du même acte.
+                    $reprise = $anciennesLignes->search(fn ($l) => (int) $l['detail']->produit_id === (int) $detail->produit_id
+                        && (string) $l['detail']->libelle_virtuel === (string) $detail->libelle_virtuel);
+                    if ($reprise !== false) {
+                        PatientsDesVentesService::affecter((int) $detail->id, $anciennesLignes->pull($reprise)['patients']);
+                    }
+                }
 
                 self::copierTaxesProduitSurLigne($detail, $produit);
                 if (!$produit) {
@@ -1330,6 +1370,10 @@ class VenteControleur
                         ]
                     );
                 }
+            }
+
+            if ($patientsSaisis) {
+                PatientsDesVentesService::poserLesPatients((int) $vente->id, array_values((array) $request->attributes->get('patients_vente', [])));
             }
 
             // Trésorerie
@@ -2208,7 +2252,7 @@ class VenteControleur
     }
 
     /** Le tiers de ce nom, ou un nouveau, numéroté comme tout client. */
-    private function tiersParNom($entreprise, string $nom, bool $prestataire): int
+    public function tiersParNom($entreprise, string $nom, bool $prestataire): int
     {
         $existant = Client::where('entreprise_id', $entreprise->id)->where('nom', $nom)
             ->where('est_apporteur', $prestataire)->value('id');
@@ -2234,15 +2278,30 @@ class VenteControleur
     private function uneFactureParPatient(Request $request, array $patients): RedirectResponse
     {
         $articles = array_values((array) $request->input('articles', []));
-        $sansPatient = array_filter($articles, fn ($a) => ! isset($patients[(string) ($a['patient'] ?? '')]));
-        if ($sansPatient !== []) {
-            return back()->withInput()->with('error', 'Sans prestataire externe, chaque patient reçoit sa propre facture : affectez chaque analyse à un patient (« Pour : … »).');
+        $parPatient = [];
+        foreach ($articles as $a) {
+            $cles = array_values(array_filter(self::clesDesPatients($a), fn ($cle) => isset($patients[$cle])));
+            if ($cles === []) {
+                return back()->withInput()->with('error', 'Sans prestataire externe, chaque patient reçoit sa propre facture : affectez chaque analyse à un patient (« Qui a fait quoi »).');
+            }
+            // Un acte fait par plusieurs patients se partage entre leurs
+            // factures, à parts entières : jamais une fraction d'analyse.
+            $part = (float) ($a['quantite'] ?? 1) / count($cles);
+            if (count($cles) > 1 && floor($part) !== $part) {
+                return back()->withInput()->with('error', self::libelleDeLArticle($a) . ' : ' . count($cles) . ' patients cochés pour une quantité de '
+                    . (float) ($a['quantite'] ?? 1) . '. Mettez une quantité par patient, ou le même nombre pour chacun.');
+            }
+            foreach ($cles as $cle) {
+                $ligne = array_merge($a, ['patient' => 'id:' . $patients[$cle], 'quantite' => $part]);
+                unset($ligne['patients']);
+                $parPatient[$cle][] = count($cles) > 1 ? $ligne : ['quantite' => $a['quantite'] ?? 1] + $ligne;
+            }
         }
 
         $faites = 0;
         $derniere = null;
         foreach ($patients as $cle => $id) {
-            $lignes = array_values(array_filter($articles, fn ($a) => (string) ($a['patient'] ?? '') === (string) $cle));
+            $lignes = $parPatient[$cle] ?? [];
             if ($lignes === []) {
                 continue;
             }
@@ -2251,7 +2310,7 @@ class VenteControleur
             $sous->setUserResolver($request->getUserResolver());
             $sous->setRouteResolver($request->getRouteResolver());
             $sous->merge(['patients' => ['id:' . $id], 'prestataire_id' => null, 'prestataire_nom' => null,
-                'articles' => array_map(fn ($a) => array_merge($a, ['patient' => 'id:' . $id]), $lignes), '_par_patient' => 1, 'montant_paye' => null,
+                'articles' => $lignes, '_par_patient' => 1, 'montant_paye' => null,
                 // Un jeton anti-double-envoi par facture de patient : le même
                 // jeton aurait fait refuser la deuxième.
                 'jeton_envoi' => $request->filled('jeton_envoi') ? substr((string) $request->input('jeton_envoi'), 0, 50) . '-p' . $id : null]);
@@ -2279,20 +2338,103 @@ class VenteControleur
         }
     }
 
-    /** Le patient de la ligne (« Pour : … »), s'il est l'un des patients de la facture. */
-    private static function patientDeLaLigne(array $article, Request $request): array
+    /**
+     * Les patients cochés pour une ligne : `patients` (« Qui a fait quoi »,
+     * 29/12/2026) ou l'ancien champ `patient`, encore porté par les brouillons.
+     *
+     * @return array<int, string>
+     */
+    private static function clesDesPatients(array $article): array
     {
-        $patients = (array) $request->attributes->get('patients_vente', []);
-        $cle = (string) ($article['patient'] ?? '');
-        if ($patients === [] || ! \App\Support\Structure::aColonne('vente_details', 'patient_id')) {
-            return [];
-        }
-        if (isset($patients[$cle])) {
-            return ['patient_id' => $patients[$cle]];
+        $cles = (array) ($article['patients'] ?? []);
+        if ($cles === [] && filled($article['patient'] ?? null)) {
+            $cles = [$article['patient']];
         }
 
-        // Un seul patient : toutes ses lignes sont les siennes.
-        return count($patients) === 1 ? ['patient_id' => reset($patients)] : [];
+        return array_values(array_unique(array_filter(array_map(fn ($c) => trim((string) $c), $cles), fn ($c) => $c !== '')));
+    }
+
+    /**
+     * Les patients d'une vente à modifier, sous la forme que lit le bloc
+     * « Qui a fait quoi ». Sans liste, le patient est le bénéficiaire de la
+     * pièce, ou son client quand aucun prestataire ne paie.
+     *
+     * @return array{patients: array<int, array{cle: string, nom: string}>, lignes: array<int, array<int, string>>}
+     */
+    private static function patientsPourLeFormulaire(Vente $vente): array
+    {
+        $ids = PatientsDesVentesService::patients((int) $vente->id)
+            ?: array_filter([(int) ($vente->apporteur_id ? $vente->beneficiaire_id : $vente->client_id)]);
+        $noms = Client::whereIn('id', $ids)->pluck('nom', 'id');
+
+        return [
+            'patients' => collect($ids)->filter(fn ($id) => isset($noms[$id]))->map(fn ($id) => ['cle' => 'id:' . $id, 'nom' => $noms[$id]])->values()->all(),
+            'lignes' => PatientsDesVentesService::lignes((int) $vente->id)
+                ->mapWithKeys(fn ($l) => [(int) $l['detail']->id => array_map(fn ($id) => 'id:' . $id, $l['patients'])])->all(),
+        ];
+    }
+
+    /** Écrit les patients de la ligne, parmi ceux de la facture. */
+    private static function affecterLesPatients(VenteDetail $detail, array $article, Request $request): void
+    {
+        $patients = (array) $request->attributes->get('patients_vente', []);
+        if ($patients === []) {
+            return;
+        }
+        $choisis = array_values(array_intersect_key($patients, array_flip(self::clesDesPatients($article))));
+        // Un seul patient : toutes les lignes sont les siennes. Un seul acte,
+        // fait autant de fois qu'il y a de patients : chacun l'a fait.
+        if ($choisis === [] && (count($patients) === 1
+            || (count((array) $request->input('articles', [])) === 1 && (float) ($article['quantite'] ?? 0) >= count($patients)))) {
+            $choisis = array_values($patients);
+        }
+        if ($choisis !== []) {
+            PatientsDesVentesService::affecter((int) $detail->id, $choisis);
+        }
+    }
+
+    /**
+     * Avec plusieurs patients, ce que la facture ne dit pas encore : un acte
+     * que personne n'a fait, un patient sans acte. `null` quand tout est dit.
+     */
+    private static function ceQuiManqueAuxPatients(array $articles, array $patients): ?string
+    {
+        if (count($patients) < 2) {
+            return null;
+        }
+        $articles = array_values($articles);
+        $faits = [];
+        $actes = [];
+        foreach ($articles as $a) {
+            $cles = array_filter(self::clesDesPatients((array) $a), fn ($c) => isset($patients[$c]));
+            $faits = array_merge($faits, array_map(fn ($c) => $patients[$c], $cles));
+            if ($cles === []) {
+                $actes[] = self::libelleDeLArticle((array) $a);
+            }
+        }
+        // Un seul acte, et rien de coché : il est à tous, si la quantité suit.
+        if ($faits === [] && count($articles) === 1 && (float) ($articles[0]['quantite'] ?? 0) >= count($patients)) {
+            return null;
+        }
+        if ($actes !== []) {
+            return 'Dites qui a fait : ' . implode(', ', array_unique($actes)) . '. Dans « Qui a fait quoi », cochez au moins un patient sous chaque acte.';
+        }
+        $sansActe = array_diff(array_unique(array_values($patients)), $faits);
+        if ($sansActe !== []) {
+            return 'Aucun acte n\'est coché pour : ' . Client::whereIn('id', $sansActe)->orderBy('nom')->pluck('nom')->implode(', ')
+                . '. Cochez ce que chacun a fait dans « Qui a fait quoi », ou retirez le patient de la facture.';
+        }
+
+        return null;
+    }
+
+    private static function libelleDeLArticle(array $article): string
+    {
+        $nom = ! empty($article['produit_id'])
+            ? Produit::where('entreprise_id', Auth::user()->entreprise_id)->whereKey((int) $article['produit_id'])->value('nom')
+            : trim((string) ($article['libelle_virtuel'] ?? ''));
+
+        return '« ' . ($nom ?: 'Acte') . ' »';
     }
 
     /**
@@ -2437,6 +2579,7 @@ class VenteControleur
                 $newDetail->vente_id = $clone->id;
                 $newDetail->quantite_livree = 0;
                 $newDetail->save();
+                $correspondance[$detail->id] = $newDetail->id;
 
                 foreach ($detail->taxes as $taxe) {
                     $newDetail->taxes()->create(['nom' => $taxe->nom, 'taux' => $taxe->taux]);
@@ -2448,6 +2591,8 @@ class VenteControleur
                     'nom' => $taxe->nom, 'taux' => $taxe->taux, 'montant' => $taxe->montant,
                 ]);
             }
+
+            PatientsDesVentesService::copier((int) $vente->id, (int) $clone->id, $correspondance ?? []);
 
             // 3. Le devis d'origine dit ce qu'il est devenu. `archived` seul ne
             //    le disait pas, et n'empêchait pas une seconde conversion : le
@@ -2577,6 +2722,7 @@ class VenteControleur
                 $nouveauDetail->vente_id = $clone->id;
                 $nouveauDetail->fne_invoice_item_id = null;
                 $nouveauDetail->save();
+                $correspondance[$detail->id] = $nouveauDetail->id;
 
                 foreach ($detail->taxes as $taxe) {
                     $nouveauDetail->taxes()->create(['nom' => $taxe->nom, 'taux' => $taxe->taux]);
@@ -2590,6 +2736,8 @@ class VenteControleur
                     'montant' => $taxe->montant,
                 ]);
             }
+
+            PatientsDesVentesService::copier((int) $vente->id, (int) $clone->id, $correspondance ?? []);
 
             // Lien symétrique : chaque pièce désigne sa contrepartie
             $vente->update(['piece_liee_id' => $clone->id]);

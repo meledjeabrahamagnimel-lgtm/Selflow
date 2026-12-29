@@ -321,6 +321,14 @@
                 <i class="fas fa-download"></i> Télécharger le PDF
             </a>
             @endif
+            {{-- Qui a fait quoi (29/12/2026) : même sur une facture normalisée, car
+                 rien de ce qui est certifié ne change. --}}
+            @if($prefixeRoutePdf === 'admin' && !isset($bl) && $vente->type_facture !== 'avoir' && auth()->user()?->entreprise?->aAttribution('apporteurs')
+                && \App\Modules\Authentification\Regles\Habilitations::ouvre(auth()->user(), 'admin.ventes.patients'))
+            <a class="print-btn" href="{{ route('admin.ventes.patients', $vente) }}" title="Choisir quel patient a fait quel acte">
+                <i class="fas fa-user-injured"></i> Patients par acte
+            </a>
+            @endif
             <button type="button" class="print-btn" onclick="telechargerEnImage('#invoice-wrap', '{{ $vente->numero_facture }}', this)"
                     title="Enregistrer la pièce affichée en image (PNG), pour l'envoyer par messagerie.">
                 <i class="fas fa-image"></i> Télécharger en image
@@ -593,6 +601,8 @@ var DATA = {
         patients: {!! json_encode(\App\Modules\Admin\Modeles\VentePatient::detailPour((int) $vente->id)) !!},
         // Les patients rangés sous leur acte (14/12/2026, CPPA).
         actes: {!! json_encode(\App\Modules\Admin\Modeles\VentePatient::parActe((int) $vente->id)) !!},
+        // Ceux qu'aucun acte ne porte encore (29/12/2026).
+        sansActe: {!! json_encode(\App\Modules\Admin\Modeles\VentePatient::sansActe((int) $vente->id)) !!},
         items: [
             @foreach($vente->details as $detail)
             @php
@@ -1083,10 +1093,14 @@ function blocPatients(d, theme) {
                 <div style="font-weight:800;color:${theme.color};text-transform:uppercase;letter-spacing:.03em;font-size:11px">${esc(a.acte)}
                     <span style="font-weight:600;color:var(--mu);text-transform:none;letter-spacing:0">· ${a.patients.length} patient${a.patients.length > 1 ? 's' : ''}</span></div>
                 <div style="color:var(--tx);line-height:1.6;padding-left:8px">${a.patients.map(esc).join('<br>')}</div>
-            </div>`).join(''));
+            </div>`).join('') + (d.sansActe && d.sansActe.length ? `
+            <div style="margin-top:6px">
+                <div style="font-weight:700;color:var(--mu);font-size:11px">Autre${d.sansActe.length > 1 ? 's' : ''} patient${d.sansActe.length > 1 ? 's' : ''}</div>
+                <div style="color:var(--tx);line-height:1.6;padding-left:8px">${d.sansActe.map(esc).join('<br>')}</div>
+            </div>` : ''));
     }
     if (d.patients && d.patients.length) {
-        return cadre(`<strong style="color:var(--tx)">${d.patients.length > 1 ? 'Patients' : 'Patient'} :</strong> ${d.patients.map(p => esc(p.nom) + (p.lignes ? ' (' + p.lignes + ' analyse(s), ' + fmtMontant(p.total) + ' F)' : '')).join(' · ')}`);
+        return cadre(`<strong style="color:var(--tx)">${d.patients.length > 1 ? 'Patients' : 'Patient'} :</strong> ${d.patients.map(p => esc(p.nom) + (p.lignes ? ' (' + p.lignes + ' analyse(s)' + (p.total === null ? '' : ', ' + fmtMontant(p.total) + ' F') + ')' : '')).join(' · ')}`);
     }
     if (d.beneficiaire) {
         return cadre(`<strong style="color:var(--tx)">Bénéficiaire des soins :</strong> ${esc(d.beneficiaire.nom)}${d.beneficiaire.tel ? ' · Tél : ' + esc(d.beneficiaire.tel) : ''}${d.beneficiaire.adresse ? ' · ' + esc(d.beneficiaire.adresse) : ''}`);
@@ -1558,6 +1572,7 @@ function model3(d) {
                 <div style="font-size:10px;color:${theme.color};font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">${d.aApporteur ? 'Tiers payant / Apporteur' : 'Client'}</div>
                 <div style="font-size:13px;font-weight:700;color:var(--tx)">${d.client.nom}</div>
                 <div style="font-size:11px;color:var(--mu);margin-top:4px;line-height:1.7">${fiscalLinesClient(d.client, '<br>')}</div>
+                ${blocPatients(d, theme)}
             </div>
             <div style="padding:12px 14px;background:var(--white);border-radius:8px;border:0.5px solid var(--border)">
                 <div style="font-size:10px;color:${theme.color};font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">Détails</div>
@@ -1670,6 +1685,7 @@ function model3(d) {
 }
 
 function modelStandard(d) {
+    var theme = getThemeColors();
     var c = calcItems(d.items, d.remise, d.taxes_ttc, d.timbre_fiscal);
     c.timbre_provenance = d.timbre_provenance;
     var isNorm = d.normalise;
@@ -1816,6 +1832,7 @@ function modelStandard(d) {
             <div>NCC : <strong>${d.client.ncc || '—'}</strong></div>
             <div>Régime d'imposition : <strong>${d.client.regime || '—'}</strong></div>
             <div>Type de facturation : <strong>${d.client.template || '—'}</strong></div>
+            ${blocPatients(d, theme)}
         </div>
         
         ${getAnnulationBlock(d)}${getValiditeBlock(d)}${getAvoirBlock(d)}

@@ -109,7 +109,7 @@ class BrouillonVenteControleur extends Controller
     {
         $vente->loadMissing('pointDeVente:id,entreprise_id');
         abort_unless((int) ($vente->pointDeVente->entreprise_id ?? 0) === (int) Auth::user()->entreprise_id, 404);
-        $brouillon = \App\Modules\Admin\Services\DuplicationPieceService::brouillonDeVente($vente, Auth::id());
+        $brouillon = \App\Modules\Admin\Services\DuplicationPieceService::brouillonDeVente($vente, Auth::id(), avecPatients: true);
         $prefixe = request()->routeIs('caissier.*') ? 'caissier' : 'admin';
 
         return redirect()->route($prefixe . '.ventes.nouvelle', ['brouillon' => $brouillon->id])
@@ -179,6 +179,8 @@ class BrouillonVenteControleur extends Controller
                 'tva'             => $libre ? null : ($l['tva'] ?? null),
                 'code_tva'        => $l['code_tva'] ?? null,
                 'intervenant_id'  => $l['intervenant_id'] ?? null,
+                // Qui a fait l'acte (29/12/2026) : perdu jusque-là en route.
+                'patients'        => array_values(array_filter((array) ($l['patients'] ?? $l['patient'] ?? []))) ?: null,
                 'taxes'           => $libre && ! empty($l['taxes']) ? array_values((array) $l['taxes']) : null,
                 'ajouter_catalogue' => $libre ? '0' : null,
             ], fn ($v) => $v !== null && $v !== '');
@@ -187,7 +189,9 @@ class BrouillonVenteControleur extends Controller
             return [null, 'le brouillon n\'a aucune ligne.'];
         }
 
-        $champs = collect($d)->only(['client_id', 'apporteur_id', 'mode_paiement', 'moyen_bancaire', 'reference_paiement', 'banque_id', 'remise_taux',
+        // Le prestataire qui paie et les patients : sans eux, la facture d'un
+        // laboratoire partait sans payeur ni patient (29/12/2026).
+        $champs = collect($d)->only(['client_id', 'apporteur_id', 'prestataire_id', 'prestataire_nom', 'patients', 'mode_paiement', 'moyen_bancaire', 'reference_paiement', 'banque_id', 'remise_taux',
             'type_piece', 'devise', 'taux_change', 'mobile_money_operateur', 'mobile_money_journal_id', 'montant_paye', 'taxes_ttc'])
             ->filter(fn ($v) => $v !== null && $v !== '')->all();
         $champs += ['mode_paiement' => 'Caisse'];
@@ -220,6 +224,7 @@ class BrouillonVenteControleur extends Controller
         if ($mention) {
             $sous->attributes->set('autres_mentions_duplicata', $mention);
         }
+        $sous->attributes->set('patients_a_completer', true);
         $sous->setLaravelSession(request()->session());
         $sous->setUserResolver(fn () => Auth::user());
         $ancienSite = session('point_de_vente_actif_id');

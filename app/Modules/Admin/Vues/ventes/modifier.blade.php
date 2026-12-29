@@ -319,6 +319,13 @@
                          deja certifiee. --}}
                     @php $entrepriseCourante = Auth::user()->entreprise; @endphp
 
+                    @if($gestionApporteurs ?? false)
+                    @include('admin::ventes.partials.patients-et-actes', [
+                        'patientsInitiaux' => $patientsDeLaVente['patients'],
+                        'exigerActes' => $vente->etape === 'Facture',
+                        'aidePatients' => 'Avec un prestataire, plusieurs patients sont possibles. Sans prestataire, la facture ne porte qu\'un patient : c\'est lui qui paie.',
+                    ])
+                    @else
                     <div class="form-group">
                         <label class="form-label">Client (optionnel)</label>
                         <select name="client_id" class="form-control">
@@ -328,6 +335,7 @@
                             @endforeach
                         </select>
                     </div>
+                    @endif
                     @if($gestionApporteurs ?? false)
                     <div class="form-group" data-pas="2">
                         <label class="form-label">Prestataire externe (payeur)</label>
@@ -337,7 +345,7 @@
                             <option value="{{ $apporteur->id }}" {{ (int)$vente->apporteur_id === (int)$apporteur->id ? 'selected' : '' }}>{{ $apporteur->nom }}</option>
                             @endforeach
                         </select>
-                        <small style="color:var(--text-3);font-size:11px;">Le prestataire devient le payeur ; le client reste le patient de la facture.</small>
+                        <small style="color:var(--text-3);font-size:11px;">Le prestataire devient le payeur ; les patients restent sur la facture.</small>
                     </div>
                     @endif
                     <div class="form-group">
@@ -534,6 +542,7 @@ const panier = {
                 tva: {{ $detail->produit ? $detail->produit->taux_tva : 18 }},
                 remise_taux: {{ (float) ($detail->remise_taux ?? 0) }},
                 intervenant_id: @js($detail->intervenant_id ?? null),
+                patients: @json($patientsDeLaVente['lignes'][$detail->id] ?? []),
                 suitLeStock: {{ $detail->produit->estStockable() ? 'true' : 'false' }},
                 isVirtual: false
             },
@@ -548,6 +557,7 @@ const panier = {
                 tva: {{ $detail->montant_tva > 0 ? 18 : 0 }},
                 remise_taux: {{ (float) ($detail->remise_taux ?? 0) }},
                 intervenant_id: @js($detail->intervenant_id ?? null),
+                patients: @json($patientsDeLaVente['lignes'][$detail->id] ?? []),
                 isVirtual: true
             },
         @endif
@@ -843,6 +853,7 @@ function renderPanier() {
         
         document.querySelectorAll('.article-input').forEach(e => e.remove());
         calculerTotaux();
+        if (window.majQuiAFaitQuoi) window.majQuiAFaitQuoi();
         return;
     }
 
@@ -924,6 +935,7 @@ function renderPanier() {
     nbArt.textContent = ids.length + ' article(s)';
     btnVal.disabled = false;
     calculerTotaux();
+    if (window.majQuiAFaitQuoi) window.majQuiAFaitQuoi();
 }
 
 function saisirPrix(id, val) {

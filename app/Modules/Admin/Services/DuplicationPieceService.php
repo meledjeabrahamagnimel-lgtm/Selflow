@@ -175,8 +175,16 @@ class DuplicationPieceService
         return ($b->year * 12 + $b->month) - ($a->year * 12 + $a->month);
     }
 
-    public static function brouillonDeVente(Vente $vente, ?int $utilisateurId = null, ?string $date = null, ?int $decalageImpose = null): BrouillonVente
+    /**
+     * `$avecPatients` : le bouton « Dupliquer » reprend le prestataire qui paie,
+     * les patients et leurs actes (29/12/2026). Une récurrence, elle, ne redit
+     * pas que les patients du mois passé sont revenus.
+     */
+    public static function brouillonDeVente(Vente $vente, ?int $utilisateurId = null, ?string $date = null, ?int $decalageImpose = null, bool $avecPatients = false): BrouillonVente
     {
+        $patientsDesLignes = $avecPatients
+            ? PatientsDesVentesService::lignes((int) $vente->id)->mapWithKeys(fn ($l) => [$l['detail']->id => array_map(fn ($id) => 'id:' . $id, $l['patients'])])
+            : collect();
         $vente->loadMissing(['details.produit.taxes', 'details.taxes', 'taxesPersonnalisees', 'client:id,nom']);
         $pdv = $vente->point_de_vente_id;
         $decalage = $decalageImpose ?? self::decalageEnMois($vente->date_vente, $date ?? now()->toDateString());
@@ -197,6 +205,7 @@ class DuplicationPieceService
                 $cle = (string) $p->id;
                 if (isset($panier[$cle]) && (float) $panier[$cle]['prix'] === $pu) {
                     $panier[$cle]['qte'] += $qte;
+                    $panier[$cle]['patients'] = array_values(array_unique(array_merge($panier[$cle]['patients'] ?? [], $patientsDesLignes[$d->id] ?? [])));
                     continue;
                 }
                 $panier[$cle] = [
@@ -207,6 +216,7 @@ class DuplicationPieceService
                     'taxes' => $p->taxes->map(fn ($t) => ['nom' => $t->nom, 'taux' => (float) $t->taux])->values()->all(),
                     'isVirtual' => false, 'suitLeStock' => $p->estStockable(),
                     'intervenant_id' => $d->intervenant_id,
+                    'patients' => $patientsDesLignes[$d->id] ?? [],
                 ];
                 continue;
             }
@@ -222,6 +232,7 @@ class DuplicationPieceService
                 'taxes' => $d->taxes->map(fn ($t) => ['nom' => $t->nom, 'taux' => (float) $t->taux])->values()->all(),
                 'isVirtual' => true, 'ajouter_catalogue' => false,
                 'intervenant_id' => $d->intervenant_id,
+                'patients' => $patientsDesLignes[$d->id] ?? [],
             ];
         }
 
@@ -229,6 +240,8 @@ class DuplicationPieceService
         $mention = $vente->autres_mentions ?: ($vente->pointDeVente->entreprise->facture_autres_mentions ?? null);
         $donnees = array_filter($paiement + [
             'client_id' => $vente->client_id,
+            'prestataire_id' => $avecPatients ? $vente->apporteur_id : null,
+            'patients' => $avecPatients ? array_map(fn ($id) => 'id:' . $id, PatientsDesVentesService::patients((int) $vente->id)) : null,
             'date_vente' => $date ?? now()->toDateString(),
             'autres_mentions' => $mention && ! str_contains((string) $mention, 'portail FNE de la DGI') ? self::avancerLesMois((string) $mention, $decalage) : null,
             'remise_taux' => (float) $vente->remise_taux,
