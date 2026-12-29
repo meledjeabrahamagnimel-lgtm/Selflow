@@ -13266,3 +13266,15 @@ Retour du propriétaire : contrôler les achats de L'ARTISAN AUTOMOBILE (n° 96)
 - **Encore ouvert** : le rapprochement automatique accepte une commande, un avoir ou une pièce annulée du même jour. Le contrôle compte ces cas ; rien n'est changé.
 - **Aucune donnée corrigée** : la remise « à intégrer » des manquantes attend le résultat du contrôle et l'accord du propriétaire.
 - Tests : `ControleAchatsFneTest` (8), sur SQLite et sur MySQL 8. Suite complète sur GitHub en huit parts (contrôle temporaire, retiré) : 206 échecs sur 2 439, les mêmes que sur `main` (749f8879) ; aucun nouvel échec. `InventairePermanentTest.php` est hors du compte : sa classe porte un autre nom que son fichier, sur `main` aussi.
+
+## 29/12/2026 — Un accès chiffré illisible ne bloque plus une facture (branche `acces-illisible-ne-bloque-plus-la-vente`)
+
+Panne SF-261229-92A35C, sur la copie de test, à la validation d'une facture de CPPA.
+
+- **Cause, prouvée par le registre des pannes.** `DecryptException` « The MAC is invalid. », levée par `Operation::cloturerEquilibre` (lecture de `comptaflow_sync_key`) pendant les écritures de la vente. Les 7 clés de liaison de Selflow-dev sont illisibles, les 7 de la production sont lisibles : la base de test vient de la production, chiffrée avec une autre APP_KEY (déduit). Rien à voir avec les patients par acte.
+- **Ce que le clic avait laissé** : rien. L'exception partait dans la transaction ; la vente, ses écritures et l'envoi FNE préparé s'annulaient ensemble (éprouvé, file `database`). Avec `QUEUE_CONNECTION=sync`, l'envoi FNE partirait avant la fin de la transaction : à garder en tête, non modifié.
+- **`SecretsRelisibles`** (Entreprise, FneCredential, IntegrationPaiement) : un accès illisible se lit comme absent, avec une ligne au journal, au lieu de lever une exception. Toutes les lectures sont couvertes d'un coup : ventes, achats, règlements, avoirs, déversement, écrans, appels de Comptaflow (une seule clé illisible les faisait tous échouer). La valeur stockée n'est jamais effacée ; on peut la remplacer depuis l'écran, ce que Laravel empêchait.
+- **Pas d'échec silencieux** : « Liaison à refaire » dans les paramètres de l'entreprise, « À refaire » chez le superadministrateur. Les pièces et écritures s'enregistrent, rien ne part, les écritures attendent.
+- **FNE** : `FneService` et consorts non touchés. Clé FNE illisible : la facture s'enregistre, non normalisée. Une clé réelle illisible n'est jamais remplacée par la clé de test.
+- **À ne pas faire** : poser l'APP_KEY de la production sur la copie de test. Elle y relirait les vraies clés, et un essai pourrait partir chez Comptaflow ou à la DGI.
+- Aucune migration. Tests : `AccesIllisibleTest` (9) : facture avec et sans patients, sans la table `vente_detail_patients`, clé lisible, FNE illisible, vente annulée, écrans, remplacement. Suite complète sur GitHub en huit parts (contrôle temporaire, retiré) : NOMBRES, les mêmes que sur `main` (29121b55) ; aucun nouvel échec.
