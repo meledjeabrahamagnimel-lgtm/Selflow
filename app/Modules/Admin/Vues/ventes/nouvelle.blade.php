@@ -1648,6 +1648,7 @@ function renderPanier() {
         
         document.querySelectorAll('.article-input').forEach(e => e.remove());
         calculerTotaux();
+        if (window.majQuiAFaitQuoi) window.majQuiAFaitQuoi();
         return;
     }
 
@@ -1755,6 +1756,7 @@ function renderPanier() {
     btnVal.disabled = false;
     if (btnDevis) btnDevis.disabled = false;
     calculerTotaux();
+    if (window.majQuiAFaitQuoi) window.majQuiAFaitQuoi();
 }
 
 function saisirPrix(id, val) {
@@ -2314,7 +2316,7 @@ function majSelectionPasAPas() {
     if (net) net.textContent = document.getElementById('netAPayer').textContent;
 }
 const renderPanierCaisse = renderPanier;
-renderPanier = function () { renderPanierCaisse(); majSelectionPasAPas(); if (window.majQuiAFaitQuoi) window.majQuiAFaitQuoi(); };
+renderPanier = function () { renderPanierCaisse(); majSelectionPasAPas(); };
 const calculerTotauxCaisse = calculerTotaux;
 calculerTotaux = function () { calculerTotauxCaisse(); majSelectionPasAPas(); };
 document.addEventListener('DOMContentLoaded', majSelectionPasAPas);
