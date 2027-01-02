@@ -69,7 +69,7 @@ class PremiereFacture2027Test extends TestCase
         $this->assertGreaterThan(0, EcritureComptable::withoutGlobalScopes()->whereDate('date_ecriture', '2027-01-02')->count());
 
         $this->get(route('admin.ventes.factures'))->assertOk()->assertSee('VTE-020127-001');
-        $this->get(route('admin.ventes.imprimer', [$vente, 'integre' => 1]))->assertOk()->assertSeeInOrder(['Numération', 'Aya']);
+        $this->get(route('admin.ventes.imprimer', [$vente, 'integre' => 1]))->assertOk()->assertSee('Patients par acte')->assertSee('"patients":["Aya","Ali"]', false);
     }
 
     public function test_avec_2026_affiche_la_facture_s_enregistre_mais_la_liste_la_cache(): void
